@@ -4,11 +4,11 @@ import Copy from "./Copy.astro";
 import { landingCopy } from "../i18n/translations";
 interface Props {
   habit: "walk" | "water" | "run" | "stretch" | "read";
-  timing: "done" | "todo";
+  timing?: "done" | "todo";
   time?: string;
   days?: number;
 }
-const { habit, timing, time, days } = Astro.props;
+const { habit, timing = "todo", time, days } = Astro.props;
 const emoji = { walk: "🚶", water: "💧", run: "🏃", stretch: "🧘", read: "📖" };
 ---
 
