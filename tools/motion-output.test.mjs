@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { appStoreEntryUrl } from "../src/config/app-store.ts";
 import { stylesheetRules } from "./lib/stylesheet-rules.mjs";
 
 const html = readFileSync("dist/index.html", "utf8");
@@ -53,7 +54,7 @@ test("each guide line names Orbit as the speaker for assistive technology", () =
   );
   assert.equal(
     lines.length,
-    process.env.PUBLIC_IOS_APP_STORE_URL ? 3 : 4,
+    appStoreEntryUrl(process.env.PUBLIC_IOS_APP_STORE_URL) ? 3 : 4,
     "the section guides with a line, without the waitlist guide once the App Store link is set",
   );
   for (const body of lines) {

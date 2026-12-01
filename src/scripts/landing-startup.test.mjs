@@ -4,9 +4,12 @@ import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { appStoreEntryUrl } from "../config/app-store.ts";
 import { scriptsFrom } from "./html.test-helper.mjs";
 
-const deferred = ["back-to-top", "scroll", "header-scroll", "waitlist-section"];
+const storePage = "https://apps.apple.com/us/app/orbit/id1234567890";
+const storeDeferred = ["back-to-top", "scroll", "header-scroll"];
+const deferred = [...storeDeferred, "waitlist-section"];
 const sectionScripts = [
   { name: "pricing", target: 5 },
   { name: "waitlist", target: 6 },
@@ -22,6 +25,7 @@ function harness({
   scheduler = false,
   readyState = "loading",
   failing = [],
+  storeUrl = undefined,
   page = readFileSync("src/pages/index.astro", "utf8"),
 } = {}) {
   const bindings = [];
@@ -85,6 +89,7 @@ function harness({
     }),
   };
   const context = vm.createContext({
+    environment: { PUBLIC_IOS_APP_STORE_URL: appStoreEntryUrl(storeUrl) },
     window,
     document,
     exports: {},
@@ -126,7 +131,7 @@ function harness({
     return exports;
   }
   context.require = require;
-  const source = scriptsFrom(page)[0].body;
+  const source = scriptsFrom(page)[0].body.replaceAll("import.meta.env", "environment");
   vm.runInContext(
     ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -139,6 +144,7 @@ function harness({
     targets,
     pendingViews,
     continuations,
+    observed: () => [...observers[0].observed].map(({ selector }) => selector),
     load: () => {
       document.readyState = "complete";
       for (const callback of listeners.get("load") ?? []) callback();
@@ -301,10 +307,31 @@ test("a direct visit to the pricing or the waitlist loads its script after load,
   }
 });
 
-test("the page script observes the pricing and the waitlist sections", () => {
-  const source = scriptsFrom(readFileSync("src/pages/index.astro", "utf8"))[0].body;
-  assert.match(source, /#pricing/);
-  assert.match(source, /#ios/);
+test("the page script observes the waitlist and loads its scripts only when appStoreUrl is unset", async () => {
+  for (const storeUrl of [undefined, "https://example.com/not-app-store"]) {
+    const h = harness({ storeUrl });
+    assert.ok(h.observed().includes("#pricing"));
+    assert.ok(h.observed().includes("#ios"));
+    h.intersect(6);
+    h.load();
+    await h.drain();
+    const names = h.bindings.map(({ name }) => name);
+    assert.ok(names.includes("waitlist-section"));
+    assert.ok(names.includes("waitlist"));
+  }
+  const store = harness({ storeUrl: storePage });
+  assert.ok(store.observed().includes("#pricing"));
+  assert.ok(!store.observed().includes("#ios"));
+  store.intersect(6);
+  store.load();
+  await store.drain();
+  assert.deepEqual(
+    store.bindings.slice(firstViewport.length).map(({ name }) => name),
+    storeDeferred,
+  );
+  store.intersect(5);
+  await store.drain();
+  assert.ok(store.bindings.some(({ name }) => name === "pricing"));
 });
 
 test("the FAQ disclosure loads only when the FAQ comes near", async () => {

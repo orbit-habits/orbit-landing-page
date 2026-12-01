@@ -1,4 +1,4 @@
-import { translations } from "../i18n/translations";
+import { pageTranslations } from "../i18n/translations";
 
 export const plans = {
   en: { currency: "USD", locale: "en-US", monthly: 999, yearly: 6999 },
@@ -12,7 +12,7 @@ export function offersFor(language: PriceLanguage) {
   return [
     {
       "@type": "Offer",
-      name: `Orbit ${translations[language]["plan.free"]}`,
+      name: `Orbit ${pageTranslations[language]["plan.free"]}`,
       price: 0,
       priceCurrency: plan.currency,
     },

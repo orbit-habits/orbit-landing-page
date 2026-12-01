@@ -20,4 +20,4 @@ export function appStoreEntryUrl(value: unknown) {
 }
 
 /** Stays undefined until the App Store listing is live and its URL is set at build time. */
-export const appStoreUrl = appStoreEntryUrl(import.meta.env.PUBLIC_IOS_APP_STORE_URL);
+export const appStoreUrl = appStoreEntryUrl(import.meta.env?.PUBLIC_IOS_APP_STORE_URL);

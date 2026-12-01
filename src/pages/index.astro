@@ -42,11 +42,13 @@ import { appUrl, googlePlayUrl } from "../config/links";
   import "../scripts/downloads-launcher";
   import { afterLoad } from "../scripts/task-queue";
 
+  const appStoreUrl = import.meta.env.PUBLIC_IOS_APP_STORE_URL;
+
   void afterLoad([
     () => import("../scripts/back-to-top"),
     () => import("../scripts/scroll"),
     () => import("../scripts/header-scroll"),
-    () => import("../scripts/waitlist-section"),
+    ...(appStoreUrl ? [] : [() => import("../scripts/waitlist-section")]),
   ]);
 
   const previewObserver = new IntersectionObserver(
@@ -67,7 +69,8 @@ import { appUrl, googlePlayUrl } from "../config/links";
           );
         if (target.matches("#faq")) void afterLoad([() => import("../scripts/faq")]);
         if (target.matches("#pricing")) void afterLoad([() => import("../scripts/pricing")]);
-        if (target.matches("#ios")) void afterLoad([() => import("../scripts/waitlist")]);
+        if (!appStoreUrl && target.matches("#ios"))
+          void afterLoad([() => import("../scripts/waitlist")]);
         if (target.matches("[data-orbit-guide]"))
           void afterLoad([() => import("../scripts/guide-blink")]);
         if (target.matches('[data-section="features"]')) {
@@ -84,7 +87,9 @@ import { appUrl, googlePlayUrl } from "../config/links";
   );
   document
     .querySelectorAll(
-      '.hero-fan, [data-week-card], [data-section="features"], #faq, [data-orbit-guide], #pricing, #ios',
+      appStoreUrl
+        ? '.hero-fan, [data-week-card], [data-section="features"], #faq, [data-orbit-guide], #pricing'
+        : '.hero-fan, [data-week-card], [data-section="features"], #faq, [data-orbit-guide], #pricing, #ios',
     )
     .forEach((surface) => previewObserver.observe(surface));
 </script>

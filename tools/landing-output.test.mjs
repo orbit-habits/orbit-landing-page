@@ -4,10 +4,11 @@ import test from "node:test";
 import vm from "node:vm";
 import { parse } from "@astrojs/compiler";
 import qrcode from "qrcode-generator";
+import { appStoreEntryUrl } from "../src/config/app-store.ts";
 import { scriptsFrom } from "../src/scripts/html.test-helper.mjs";
 
 const html = readFileSync("dist/index.html", "utf8");
-const storeUrl = process.env.PUBLIC_IOS_APP_STORE_URL;
+const storeUrl = appStoreEntryUrl(process.env.PUBLIC_IOS_APP_STORE_URL);
 function scriptSource({ attributes, body }) {
   return attributes.src ? readFileSync(`dist${attributes.src}`, "utf8") : body;
 }
@@ -628,6 +629,66 @@ test(`the iPhone surfaces and every fragment link follow the ${storeUrl ? "App S
     assert.ok(fragments.length > 0, file);
     for (const id of fragments) assert.ok(ids.has(id), `${file} links to the missing #${id}`);
   }
+});
+
+function landingScriptSources(page) {
+  const seen = new Set();
+  const sources = [];
+  function visitSource(label, code, base) {
+    sources.push([label, code]);
+    for (const [, imported] of code.matchAll(
+      /(?:from|import)\s*\(?\s*["'`]((?:\.\.?\/|\/)[^"'`]+\.js)["'`]/g,
+    )) {
+      visitChunk(new URL(imported, `https://useorbit.org${base}`).pathname);
+    }
+  }
+  function visitChunk(path) {
+    if (seen.has(path)) return;
+    seen.add(path);
+    visitSource(`dist${path}`, readFileSync(`dist${path}`, "utf8"), path);
+  }
+  for (const script of scriptsFrom(page)) {
+    if (script.attributes.type === "application/ld+json") continue;
+    if (script.attributes.src) visitChunk(script.attributes.src);
+    else visitSource("dist/index.html inline script", script.body, "/index.html");
+  }
+  return sources;
+}
+
+test(`the built landing page, its loaded scripts and llms.txt follow the ${storeUrl ? "App Store" : "waitlist"} guard`, () => {
+  const llms = readFileSync("dist/llms.txt", "utf8");
+  const scripts = landingScriptSources(html);
+  assert.ok(
+    scripts.some(([name]) => /\/_astro\/i18n\..+\.js$/.test(name)),
+    "the guard follows static relative imports from the page entry",
+  );
+  const files = [["dist/index.html", html], ["dist/llms.txt", llms], ...scripts];
+  assert.ok(files.length > 5, "the guard inspects the page, llms.txt and the loaded script chunks");
+  assert.equal((llms.match(/waitlist/gi) ?? []).length, storeUrl ? 0 : 1);
+  assert.equal((html.match(/id="waitlist-form"/g) ?? []).length, storeUrl ? 0 : 1);
+  if (storeUrl) {
+    assert.match(llms, /App Store/);
+    for (const [name, content] of files) {
+      for (const token of ["waitlist-form", "waitlist-email", 'id="ios"', "data-ios-trigger"]) {
+        assert.ok(!content.includes(token), `${name} holds ${token}`);
+      }
+      assert.doesNotMatch(content, /waitlist/i, name);
+    }
+    return;
+  }
+  assert.match(llms, /An iOS waitlist is available on the landing page\./);
+  assert.doesNotMatch(llms, /App Store/);
+  for (const token of ["waitlist-form", "waitlist-email", 'id="ios"', "data-ios-trigger"]) {
+    assert.ok(html.includes(token), `dist/index.html holds ${token}`);
+  }
+  assert.match(html, /waitlist/i);
+  const scriptBody = landingScriptSources(html)
+    .map(([, code]) => code)
+    .join("\n");
+  for (const token of ["waitlist-form", "waitlist-email", "data-ios-trigger"]) {
+    assert.ok(scriptBody.includes(token), `loaded scripts hold ${token}`);
+  }
+  assert.match(scriptBody, /waitlist/i);
 });
 
 test("the structured data names each platform that the page offers", () => {

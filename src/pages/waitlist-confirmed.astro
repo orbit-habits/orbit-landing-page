@@ -5,10 +5,10 @@ import PillButton from "../components/PillButton.astro";
 import LanguageToggle from "../components/LanguageToggle.astro";
 import OrbitMascot from "../components/OrbitMascot.astro";
 import Copy from "../components/Copy.astro";
-import { translations } from "../i18n/translations";
+import { confirmedTranslations } from "../i18n/confirmed-translations";
 import { appStoreUrl } from "../config/app-store";
 import { appUrl } from "../config/links";
-const en = translations.en;
+const en = confirmedTranslations.en;
 ---
 
 <Layout title={en["meta.confirmed"]} titleKey="meta.confirmed" noindex withOrbitMascot>
@@ -74,5 +74,8 @@ const en = translations.en;
   }
 </script>
 <script>
-  import "../scripts/i18n";
+  import { confirmedTranslations } from "../i18n/confirmed-translations";
+  import { registerTranslations } from "../scripts/i18n";
+
+  registerTranslations(confirmedTranslations);
 </script>
