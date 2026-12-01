@@ -1,8 +1,20 @@
-import { LANGUAGES, translations, type Language } from "../i18n/translations";
+import {
+  LANGUAGES,
+  pageTranslations,
+  waitlistTranslations,
+  type Language,
+} from "../i18n/translations";
 
 import { offersFor, formatPrice } from "../config/pricing";
 
 const COOKIE_KEY = "orbit_lang";
+const activeTranslations: Record<Language, Record<string, string>> = import.meta.env
+  .PUBLIC_IOS_APP_STORE_URL
+  ? { en: { ...pageTranslations.en }, "pt-BR": { ...pageTranslations["pt-BR"] } }
+  : {
+      en: { ...pageTranslations.en, ...waitlistTranslations.en },
+      "pt-BR": { ...pageTranslations["pt-BR"], ...waitlistTranslations["pt-BR"] },
+    };
 
 function isLanguage(value: string): value is Language {
   return (LANGUAGES as readonly string[]).includes(value);
@@ -21,7 +33,7 @@ function setLangCookie(lang: Language) {
 
 function applyTranslations(lang: Language) {
   document.documentElement.lang = lang;
-  const table: Record<string, string> = translations[lang];
+  const table = activeTranslations[lang];
   document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((element) => {
     const key = element.getAttribute("data-i18n");
     const value = key ? table[key] : undefined;
@@ -59,12 +71,12 @@ function applyTranslations(lang: Language) {
   if (label) label.textContent = lang === "pt-BR" ? "pt-BR" : "EN";
   const toggle = document.getElementById("lang-toggle");
   if (toggle) {
-    toggle.setAttribute("aria-label", translations[lang]["language.switch"]);
+    toggle.setAttribute("aria-label", table["language.switch"]);
   }
 }
 
 function applyAttributes(lang: Language) {
-  const table: Record<string, string> = translations[lang];
+  const table = activeTranslations[lang];
   for (const [selector, keyAttribute, attribute] of [
     ["[data-i18n-label]", "data-i18n-label", "aria-label"],
     ["[data-i18n-content]", "data-i18n-content", "content"],
@@ -78,7 +90,7 @@ function applyAttributes(lang: Language) {
 }
 
 function applyStructuredData(lang: Language) {
-  const table = translations[lang];
+  const table = activeTranslations[lang];
   document
     .querySelectorAll<HTMLScriptElement>('script[type="application/ld+json"]')
     .forEach((script) => {
@@ -98,6 +110,13 @@ function applyStructuredData(lang: Language) {
 let currentLang = getLang();
 setLangCookie(currentLang);
 if (document.documentElement.lang !== currentLang) applyTranslations(currentLang);
+
+export function registerTranslations(
+  extra: Readonly<Record<Language, Readonly<Record<string, string>>>>,
+) {
+  for (const lang of LANGUAGES) Object.assign(activeTranslations[lang], extra[lang]);
+  if (currentLang !== "en") applyTranslations(currentLang);
+}
 
 document.getElementById("lang-toggle")?.addEventListener("click", () => {
   currentLang = currentLang === "en" ? "pt-BR" : "en";

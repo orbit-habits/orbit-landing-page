@@ -23,11 +23,16 @@ function element(attributes = {}, textContent = "") {
   };
 }
 
-function harness({ cookie = "", language = "en-US", serverRendered = false } = {}) {
+function harness({ cookie = "", language = "en-US", serverRendered = false, storeUrl } = {}) {
   const toggle = element();
   const label = element();
   const headline = element({ "data-i18n": "hero.title" });
   const caption = element({ "data-i18n": "ask.proposed" });
+  const iosTrigger = element({ "data-i18n": "hero.ios" }, "iPhone waitlist");
+  const confirmedTitle = element(
+    { "data-i18n": "waitlistConfirmed.ok.title" },
+    "You are on the list",
+  );
   const placeholder = element({ "data-i18n-placeholder": "ios.placeholder" });
   const description = element({ "data-i18n-content": "meta.description" });
   const nav = element({ "data-i18n-label": "nav.label" });
@@ -51,7 +56,7 @@ function harness({ cookie = "", language = "en-US", serverRendered = false } = {
       queries.push(selector);
       return (
         {
-          "[data-i18n]": [headline, caption],
+          "[data-i18n]": [headline, caption, iosTrigger, confirmedTitle],
           "[data-copy-en]": [landingNode],
           "[data-copy-label-en]": [chartLabel],
           "[data-price]": displayedPrices,
@@ -66,7 +71,7 @@ function harness({ cookie = "", language = "en-US", serverRendered = false } = {
   const context = vm.createContext({
     document,
     navigator: { language },
-    environment: { DEV: false },
+    environment: { DEV: false, PUBLIC_IOS_APP_STORE_URL: storeUrl },
     Intl,
     window: { dispatchEvent: (event) => languageEvents.push(event.type) },
     CustomEvent: class {
@@ -109,6 +114,8 @@ function harness({ cookie = "", language = "en-US", serverRendered = false } = {
     label,
     headline,
     caption,
+    iosTrigger,
+    confirmedTitle,
     placeholder,
     description,
     nav,
@@ -120,6 +127,7 @@ function harness({ cookie = "", language = "en-US", serverRendered = false } = {
     languageEvents,
     queries,
     tables: require("../i18n/translations").translations,
+    confirmedTables: require("../i18n/confirmed-translations").confirmedTranslations,
     prices: require("../config/pricing"),
   };
 }
@@ -185,8 +193,9 @@ test("application offers keep the verified amount and billing interval", () => {
 });
 
 test("both locales have the same complete keys and no retired marketing", () => {
-  const { tables, landingTables } = harness();
+  const { tables, confirmedTables, landingTables } = harness();
   assert.deepEqual(Object.keys(tables.en), Object.keys(tables["pt-BR"]));
+  assert.deepEqual(Object.keys(confirmedTables.en), Object.keys(confirmedTables["pt-BR"]));
   assert.deepEqual(Object.keys(landingTables.en), Object.keys(landingTables["pt-BR"]));
   for (const [lang, table] of Object.entries(landingTables)) {
     for (const [key, value] of Object.entries(table)) {
@@ -194,7 +203,7 @@ test("both locales have the same complete keys and no retired marketing", () => 
       assert.doesNotMatch(value, /[\u2013\u2014!]/u, key);
     }
   }
-  for (const table of Object.values(tables)) {
+  for (const table of [...Object.values(tables), ...Object.values(confirmedTables)]) {
     assert.ok(Object.values(table).every((text) => text.length > 0));
     assert.ok(
       !Object.keys(table).some((key) =>
@@ -214,8 +223,8 @@ test("both locales have the same complete keys and no retired marketing", () => 
 });
 
 test("each locale names the AI Orbit, with it in English and the masculine form in pt-BR", () => {
-  const { tables, landingTables } = harness();
-  for (const table of [tables, landingTables]) {
+  const { tables, confirmedTables, landingTables } = harness();
+  for (const table of [tables, confirmedTables, landingTables]) {
     for (const [key, text] of Object.entries(table.en)) {
       assert.doesNotMatch(text, /\b(?:she|her|hers|herself)\b/iu, key);
     }
@@ -296,9 +305,33 @@ function assertCopyPairs(sources) {
 }
 
 test("every data-i18n key read in src exists in both tables", () => {
-  const { tables, landingTables } = harness();
+  const { tables, confirmedTables, landingTables } = harness();
   const sources = sourcePaths.map((path) => [path, readFileSync(path, "utf8")]);
-  assertTranslationReads(sources, tables, landingTables);
+  assertTranslationReads(
+    sources,
+    {
+      en: { ...tables.en, ...confirmedTables.en },
+      "pt-BR": { ...tables["pt-BR"], ...confirmedTables["pt-BR"] },
+    },
+    landingTables,
+  );
+});
+
+test("the App Store runtime omits waitlist copy while the confirmation page registers its own table", () => {
+  const h = harness({
+    language: "pt-BR",
+    storeUrl: "https://apps.apple.com/us/app/orbit/id1234567890",
+  });
+  assert.equal(h.headline.textContent, h.tables["pt-BR"]["hero.title"]);
+  assert.equal(h.iosTrigger.textContent, "iPhone waitlist");
+  assert.equal(h.confirmedTitle.textContent, "You are on the list");
+  h.module.registerTranslations(h.confirmedTables);
+  assert.equal(
+    h.confirmedTitle.textContent,
+    h.confirmedTables["pt-BR"]["waitlistConfirmed.ok.title"],
+  );
+  h.toggle.listeners.get("click")();
+  assert.equal(h.confirmedTitle.textContent, h.confirmedTables.en["waitlistConfirmed.ok.title"]);
 });
 
 test("every copy attribute has its pt-BR pair in the same Astro file", () => {

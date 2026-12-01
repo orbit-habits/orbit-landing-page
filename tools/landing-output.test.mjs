@@ -634,26 +634,38 @@ test(`the iPhone surfaces and every fragment link follow the ${storeUrl ? "App S
 function landingScriptSources(page) {
   const seen = new Set();
   const sources = [];
+  function visitSource(label, code, base) {
+    sources.push([label, code]);
+    for (const [, imported] of code.matchAll(
+      /(?:from|import)\s*\(?\s*["'`]((?:\.\.?\/|\/)[^"'`]+\.js)["'`]/g,
+    )) {
+      visitChunk(new URL(imported, `https://useorbit.org${base}`).pathname);
+    }
+  }
   function visitChunk(path) {
     if (seen.has(path)) return;
     seen.add(path);
-    const code = readFileSync(`dist${path}`, "utf8");
-    sources.push([`dist${path}`, code]);
-    for (const [, imported] of code.matchAll(/import\(\s*["'`]\.\/([^"'`]+\.js)["'`]\s*\)/g)) {
-      visitChunk(new URL(imported, `https://useorbit.org${path}`).pathname);
-    }
+    visitSource(`dist${path}`, readFileSync(`dist${path}`, "utf8"), path);
   }
   for (const script of scriptsFrom(page)) {
+    if (script.attributes.type === "application/ld+json") continue;
     if (script.attributes.src) visitChunk(script.attributes.src);
-    else sources.push(["dist/index.html inline script", script.body]);
+    else visitSource("dist/index.html inline script", script.body, "/index.html");
   }
   return sources;
 }
 
 test(`the built landing page, its loaded scripts and llms.txt follow the ${storeUrl ? "App Store" : "waitlist"} guard`, () => {
   const llms = readFileSync("dist/llms.txt", "utf8");
-  const files = [["dist/index.html", html], ["dist/llms.txt", llms], ...landingScriptSources(html)];
+  const scripts = landingScriptSources(html);
+  assert.ok(
+    scripts.some(([name]) => /\/_astro\/i18n\..+\.js$/.test(name)),
+    "the guard follows static relative imports from the page entry",
+  );
+  const files = [["dist/index.html", html], ["dist/llms.txt", llms], ...scripts];
   assert.ok(files.length > 5, "the guard inspects the page, llms.txt and the loaded script chunks");
+  assert.equal((llms.match(/waitlist/gi) ?? []).length, storeUrl ? 0 : 1);
+  assert.equal((html.match(/id="waitlist-form"/g) ?? []).length, storeUrl ? 0 : 1);
   if (storeUrl) {
     assert.match(llms, /App Store/);
     for (const [name, content] of files) {

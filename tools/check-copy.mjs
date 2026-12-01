@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const TRANSLATIONS_FILE = "src/i18n/translations.ts";
+const TRANSLATIONS_FILES = ["src/i18n/translations.ts", "src/i18n/confirmed-translations.ts"];
 const TOKEN_FILE = "src/styles/global.css";
 const BRAND_COLOR_GLOBS = [/^src\/.*\.(astro|css|ts)$/];
 const BRAND_COLOR_EXEMPT = [/^src\/styles\/global\.css$/];
@@ -50,8 +50,8 @@ const translationEntries = (source) => {
   return entries;
 };
 
-const localeFindings = () => {
-  const absolute = join(REPO_ROOT, TRANSLATIONS_FILE);
+const localeFindings = (file) => {
+  const absolute = join(REPO_ROOT, file);
   if (!existsSync(absolute)) return [];
   const findings = [];
   for (const [key, value] of translationEntries(readFileSync(absolute, "utf8"))) {
@@ -60,7 +60,7 @@ const localeFindings = () => {
       const hit = pattern.exec(prose);
       if (hit)
         findings.push({
-          file: TRANSLATIONS_FILE,
+          file,
           key,
           kind: "ai-cliche",
           detail: `"${hit[0]}" in ${JSON.stringify(value)}`,
@@ -70,7 +70,7 @@ const localeFindings = () => {
       const hit = pattern.exec(prose);
       if (hit)
         findings.push({
-          file: TRANSLATIONS_FILE,
+          file,
           key,
           kind: "placeholder",
           detail: `"${hit[0]}" in ${JSON.stringify(value)}`,
@@ -82,7 +82,7 @@ const localeFindings = () => {
       longestUppercaseRun(prose) >= 3
     ) {
       findings.push({
-        file: TRANSLATIONS_FILE,
+        file,
         key,
         kind: "typed-uppercase",
         detail: JSON.stringify(value),
@@ -150,7 +150,7 @@ const brandColorFindings = () => {
 };
 
 const mode = process.argv[2];
-const findings = [...localeFindings(), ...brandColorFindings()];
+const findings = [...TRANSLATIONS_FILES.flatMap(localeFindings), ...brandColorFindings()];
 
 if (mode === "--check") {
   if (findings.length) {

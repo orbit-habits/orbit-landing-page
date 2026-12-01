@@ -5,7 +5,6 @@ const en = {
   "plan.free": "Free",
   "hero.title": "An AI that keeps your routine going.",
   "hero.platforms": "Android, web and desktop",
-  "hero.ios": "iPhone waitlist",
   "ios.soon": "Coming soon",
   "ask.composer": "Ask Orbit",
   "ask.proposed": "Proposed, awaiting approval",
@@ -15,7 +14,6 @@ const en = {
   "meta.description":
     "Tell Orbit what you want to do, and it turns that into habits for your day. Nothing changes until you approve it.",
   "meta.notFound": "Page not found | Orbit",
-  "meta.confirmed": "Waitlist confirmation | Orbit",
   skip: "Skip to content",
   "nav.label": "Main navigation",
   "language.switch": "EN. Switch to Portuguese",
@@ -33,17 +31,7 @@ const en = {
   "ios.invalidEmail": "Please enter a valid email address.",
   "ios.challengeFailed": "Please complete the security check and try again.",
   "ios.privacy": "We will only email you about the iOS launch.",
-  "waitlistConfirmed.ok.title": "You are on the list",
-  "waitlistConfirmed.ok.body":
-    "Your email is confirmed. We will let you know when Orbit is available on iPhone.",
-  "waitlistConfirmed.invalid.title": "This link has expired",
-  "waitlistConfirmed.invalid.body":
-    "Your confirmation link is invalid or has expired. Join the waitlist again to get a new link.",
-  "waitlistConfirmed.cta": "Open Orbit",
-  "waitlistConfirmed.retry": "Join waitlist",
   "notFound.title": "Page not found",
-  "notFound.body":
-    "This page does not exist. Return to Orbit to find the app or join the iPhone waitlist.",
   "notFound.cta": "Go home",
   "consent.body": "We use optional analytics cookies to understand how this site is used.",
   "consent.accept": "Allow",
@@ -53,13 +41,20 @@ const en = {
   "footer.terms": "Terms",
 };
 
-export type TranslationKey = keyof typeof en;
+const waitlistEn = {
+  "hero.ios": "iPhone waitlist",
+  "notFound.body":
+    "This page does not exist. Return to Orbit to find the app or join the iPhone waitlist.",
+};
 
-const ptBR: Record<TranslationKey, string> = {
+export type PageTranslationKey = keyof typeof en;
+export type WaitlistTranslationKey = keyof typeof waitlistEn;
+export type TranslationKey = PageTranslationKey | WaitlistTranslationKey;
+
+const ptBR: Record<PageTranslationKey, string> = {
   "plan.free": "Grátis",
   "hero.title": "Uma IA que mantém sua rotina de pé.",
   "hero.platforms": "Android, web e desktop",
-  "hero.ios": "Lista de espera do iPhone",
   "ios.soon": "Em breve",
   "ask.composer": "Peça ao Orbit",
   "ask.proposed": "Proposta para você aprovar",
@@ -69,7 +64,6 @@ const ptBR: Record<TranslationKey, string> = {
   "meta.description":
     "Conte para o Orbit o que você quer fazer, e ele transforma isso em hábitos para o seu dia. Nada muda sem a sua aprovação.",
   "meta.notFound": "Página não encontrada | Orbit",
-  "meta.confirmed": "Confirmação da lista | Orbit",
   skip: "Ir para o conteúdo",
   "nav.label": "Navegação principal",
   "language.switch": "pt-BR. Mudar para inglês",
@@ -87,17 +81,7 @@ const ptBR: Record<TranslationKey, string> = {
   "ios.invalidEmail": "Digite um endereço de email válido.",
   "ios.challengeFailed": "Conclua a verificação de segurança e tente de novo.",
   "ios.privacy": "Só vamos enviar emails sobre o lançamento no iOS.",
-  "waitlistConfirmed.ok.title": "Você está na lista",
-  "waitlistConfirmed.ok.body":
-    "Seu email está confirmado. Vamos avisar quando o Orbit estiver disponível no iPhone.",
-  "waitlistConfirmed.invalid.title": "Este link expirou",
-  "waitlistConfirmed.invalid.body":
-    "Seu link de confirmação é inválido ou expirou. Entre na lista de novo para receber outro link.",
-  "waitlistConfirmed.cta": "Abrir Orbit",
-  "waitlistConfirmed.retry": "Tentar novamente",
   "notFound.title": "Página não encontrada",
-  "notFound.body":
-    "Esta página não existe. Volte ao Orbit para encontrar o app ou entrar na lista do iPhone.",
   "notFound.cta": "Voltar",
   "consent.body": "Usamos cookies opcionais de análise para entender como o site é usado.",
   "consent.accept": "Permitir",
@@ -107,7 +91,28 @@ const ptBR: Record<TranslationKey, string> = {
   "footer.terms": "Termos",
 };
 
-export const translations: Record<Language, Record<TranslationKey, string>> = { en, "pt-BR": ptBR };
+const waitlistPt: Record<WaitlistTranslationKey, string> = {
+  "hero.ios": "Lista de espera do iPhone",
+  "notFound.body":
+    "Esta página não existe. Volte ao Orbit para encontrar o app ou entrar na lista do iPhone.",
+};
+
+export const pageTranslations: Record<Language, Record<PageTranslationKey, string>> = {
+  en,
+  "pt-BR": ptBR,
+};
+export const waitlistTranslations: Record<Language, Record<WaitlistTranslationKey, string>> = {
+  en: waitlistEn,
+  "pt-BR": waitlistPt,
+};
+export const translations: Record<Language, Record<TranslationKey, string>> = {
+  get en() {
+    return { ...en, ...waitlistEn };
+  },
+  get "pt-BR"() {
+    return { ...ptBR, ...waitlistPt };
+  },
+};
 
 export const pricingCopy = {
   en: {
