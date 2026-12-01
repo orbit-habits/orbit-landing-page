@@ -464,15 +464,13 @@ test("phone screens share the app header and content top inset at every width", 
   assert.match(base, /\.phone-today-content\s*\{[^}]*gap:\s*16px;/);
 });
 
-test("phone habit checks reserve only their visible square inside the full-row button", () => {
+test("phone habit checks reserve only their visible square inside the row", () => {
   const base = unconditionalRules(css);
   assert.match(base, /\.phone-slide \.habit-check\s*\{[^}]*inline-size:\s*28px/);
-  assert.match(base, /\.habit-row\[data-habit-toggle\]\s*\{[^}]*min-block-size:\s*56px/);
   assert.match(base, /\.phone-slide \.habit-row\s*\{[^}]*min-block-size:\s*64px/);
   const row = readFileSync("src/components/HabitRow.astro", "utf8");
-  assert.match(row, /const Tag = isStatic \? "div" : "button";/);
-  assert.match(row, /\{ type: "button" as const, "data-habit-toggle": true, "aria-pressed"/);
-  assert.match(row, /<Tag \{\.\.\.attributes\} \{\.\.\.control\} class="habit-row">/);
+  assert.doesNotMatch(row, /data-habit-toggle|<button/);
+  assert.match(row, /<div class="habit-row">/);
   assert.match(row, /<span class="habit-check" aria-hidden="true"/);
 });
 
