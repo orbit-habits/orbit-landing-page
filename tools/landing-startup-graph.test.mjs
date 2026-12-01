@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { appStoreEntryUrl } from "../src/config/app-store.ts";
 
+const storeUrl = appStoreEntryUrl(process.env.PUBLIC_IOS_APP_STORE_URL);
 const assets = "dist/_astro";
 const chunks = readdirSync(assets).filter((name) => name.endsWith(".js"));
 const chunkNamed = (name) => chunks.find((file) => file.startsWith(`${name}.`));
@@ -34,7 +36,7 @@ test("only the deferred landing motion imports the programmatic scroll staticall
 test("the waitlist, back to top, header link and page scripts load the programmatic scroll on demand", () => {
   for (const name of [
     "back-to-top",
-    "waitlist-section",
+    ...(storeUrl ? [] : ["waitlist-section"]),
     "header-scroll",
     "index.astro_astro_type_script_index_0_lang",
   ]) {
@@ -42,5 +44,8 @@ test("the waitlist, back to top, header link and page scripts load the programma
     assert.ok(file, `${name} is built`);
     assert.ok(!staticImports(file).includes(scroll), `${name} must not import it statically`);
     assert.ok(dynamicImports(file).includes(scroll), `${name} must import it dynamically`);
+  }
+  for (const name of ["waitlist-section", "waitlist"]) {
+    assert.equal(Boolean(chunkNamed(name)), !storeUrl, `${name} follows the build state`);
   }
 });

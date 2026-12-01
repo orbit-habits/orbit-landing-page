@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "@astrojs/compiler";
+import { appStoreEntryUrl } from "../src/config/app-store.ts";
 import { documentFrom, moduleLoader } from "./lib/mini-dom.mjs";
 
 const source = readFileSync("dist/index.html", "utf8");
@@ -83,7 +84,7 @@ test("a guide Orbit blinks once when it arrives and never before", () => {
   const h = guideBlink();
   const guides = nodes.filter((node) => "data-orbit-guide" in attributes(node));
   assert.ok(
-    guides.length >= (process.env.PUBLIC_IOS_APP_STORE_URL ? 4 : 5),
+    guides.length >= (appStoreEntryUrl(process.env.PUBLIC_IOS_APP_STORE_URL) ? 4 : 5),
     "the hero and each section guide an Orbit",
   );
   const watched = h.watched();

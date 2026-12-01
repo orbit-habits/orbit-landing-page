@@ -2,8 +2,10 @@
 import { readFileSync } from "node:fs";
 import { defineConfig, fontProviders } from "astro/config";
 import sitemap from "@astrojs/sitemap";
+import { loadEnv } from "vite";
 
 import tailwindcss from "@tailwindcss/vite";
+import { appStoreEntryUrl } from "./src/config/app-store.ts";
 
 const metaTagPattern = /<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
 const htmlAttributePattern = /(?:^|\s)([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
@@ -64,6 +66,23 @@ const preloadPlugin = {
   },
 };
 
+/** @type {import("vite").Plugin} */
+const appStoreEnvPlugin = {
+  name: "orbit:app-store-env",
+  config(_, { mode }) {
+    const storeUrl = appStoreEntryUrl(
+      loadEnv(mode, process.cwd(), "PUBLIC_").PUBLIC_IOS_APP_STORE_URL,
+    );
+    return {
+      define: {
+        "import.meta.env.PUBLIC_IOS_APP_STORE_URL": storeUrl
+          ? JSON.stringify(storeUrl)
+          : "undefined",
+      },
+    };
+  },
+};
+
 export default defineConfig({
   site: "https://useorbit.org",
   integrations: [
@@ -105,6 +124,6 @@ export default defineConfig({
   ],
   vite: {
     build: { assetsInlineLimit: 0 },
-    plugins: [tailwindcss(), preloadPlugin],
+    plugins: [tailwindcss(), preloadPlugin, appStoreEnvPlugin],
   },
 });
