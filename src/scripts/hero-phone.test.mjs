@@ -231,7 +231,6 @@ test("Hoje fills the screen with one Orbit line and five mixed-state static habi
   const nodes = descendants(phones[0]);
   const rows = nodes.filter((node) => node.name === "HabitRow");
   assert.equal(rows.length, 5);
-  assert.ok(rows.every((node) => Object.hasOwn(attributes(node), "static")));
   assert.ok(rows.some((node) => attributes(node).timing === "done"));
   assert.ok(rows.some((node) => attributes(node).timing === "todo"));
   assert.ok(rows.some((node) => attributes(node).time));

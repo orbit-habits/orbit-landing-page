@@ -3,11 +3,8 @@ import { androidEntryTarget, appUrl, googlePlayUrl } from "../config/links";
 const target = androidEntryTarget(appUrl, googlePlayUrl);
 
 function supportedDestination(destination: URL) {
-  if (destination.pathname === "/" || destination.pathname === "/upgrade")
-    return !destination.search;
-  const entries = [...destination.searchParams];
   return (
-    destination.pathname === "/habits/new" && entries.length === 1 && entries[0][0] === "title"
+    (destination.pathname === "/" || destination.pathname === "/upgrade") && !destination.search
   );
 }
 
@@ -23,16 +20,7 @@ function entryIntent(href: string) {
       !supportedDestination(destination)
     )
       return;
-    // https://www.npmjs.com/package/expo-router/v/57.0.24 decodes via URLSearchParams, extraction, query parsing and local params; compensate only for the native title.
-    const title = destination.searchParams.get("title") ?? "";
-    const encodedTitle = encodeURIComponent(
-      encodeURIComponent(encodeURIComponent(encodeURIComponent(title))),
-    );
-    const route =
-      destination.pathname === "/habits/new"
-        ? `${destination.pathname}?title=${encodedTitle}`
-        : destination.pathname;
-    return `intent://${route}#Intent;scheme=${target.scheme};package=${target.packageName};S.browser_fallback_url=${encodeURIComponent(target.fallback)};end`;
+    return `intent://${destination.pathname}#Intent;scheme=${target.scheme};package=${target.packageName};S.browser_fallback_url=${encodeURIComponent(target.fallback)};end`;
   } catch {
     return;
   }
