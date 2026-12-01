@@ -9,7 +9,6 @@ const attributes = (node) =>
 const componentNames = [
   "Hero",
   "DownloadsPanel",
-  "OrbitDemo",
   "TrustStrip",
   "Features",
   "FeatureRows",
@@ -53,7 +52,7 @@ test("the owning page follows Pierre's section order with Orbit product composit
   assert.doesNotMatch(readFileSync("src/pages/index.astro", "utf8"), /Connect/);
 });
 
-test("the feature section starts with the demo and the week, then six alternating rows, without a privacy product", () => {
+test("the feature section starts with the week, then six alternating rows, without a privacy product", () => {
   const features = sections.find((node) => attributes(node)["data-section"] === "features");
   assert.ok(features);
   const featureNodes = descendants(features);
@@ -61,7 +60,6 @@ test("the feature section starts with the demo and the week, then six alternatin
   assert.deepEqual(
     rows.map((node) => [attributes(node)["data-example-row"], attributes(node)["data-card-side"]]),
     [
-      ["demo", "left"],
       ["week", "right"],
       ["calendar", "left"],
       ["metrics", "right"],
@@ -85,59 +83,6 @@ test("each product surface has one primary intent and the viewport controller ar
     );
     assert.ok(actions.length <= (attributes(section)["data-section"] === "hero" ? 2 : 1));
   }
-  const demo = descendants(components.get("OrbitDemo"));
-  const actions = demo.filter((node) => node.name === "PillButton");
-  assert.deepEqual(
-    actions.map((node) => attributes(node).variant),
-    ["ghost", "ghost", "primary"],
-  );
-});
-
-test("proposal actions keep natural drawn widths and 44px logical height in one trailing row", () => {
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-  const selector = ".demo-preview-actions .pill-sm";
-  const pills = rules.filter(([, selectors]) =>
-    selectors.split(",").some((s) => s.trim() === selector),
-  );
-  assert.ok(pills.length > 0);
-  let minimum;
-  for (const [, , declarations] of pills) {
-    const value = declarations.match(/min-inline-size:\s*([^;]+);/)?.[1];
-    if (value !== undefined) {
-      assert.match(value, /^(?:0|\d+(?:\.\d+)?px)$/);
-      minimum = parseFloat(value);
-    }
-    assert.equal(minimum, 0, `${selector} must keep its natural drawn width`);
-    assert.match(declarations, /font-size:\s*var\(--fs-sm\);/);
-    assert.doesNotMatch(declarations, /display:\s*none|visibility:\s*hidden|opacity:\s*0\s*;/);
-  }
-  assert.match(pills[0][2], /flex-shrink:\s*0;/);
-  assert.match(pills[0][2], /padding-inline:\s*18px;/);
-  assert.match(pills[0][2], /border-radius:\s*var\(--radius-full\);/);
-  const height = Number(pills[0][2].match(/(?:^|;)\s*block-size:\s*(\d+)px;/)?.[1]);
-  assert.equal(height, 44);
-  const global = readFileSync("src/styles/global.css", "utf8");
-  assert.match(
-    global,
-    /\.pill-sm::before\s*\{[^}]*inset-inline:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/,
-  );
-  const rows = rules.filter(([, selectors]) => selectors.trim() === ".demo-preview-actions");
-  assert.ok(rows.length > 0);
-  for (const [, , declarations] of rows) {
-    assert.match(declarations, /flex-wrap:\s*nowrap;/);
-    assert.match(declarations, /gap:\s*12px;/);
-    assert.match(declarations, /justify-content:\s*flex-end;/);
-  }
-  const row = descendants(components.get("OrbitDemo")).find(
-    (node) => attributes(node).class === "demo-preview-actions",
-  );
-  assert.deepEqual(
-    descendants(row)
-      .filter((node) => node.name === "PillButton")
-      .map((node) => attributes(node).id),
-    ["demo-reject", "demo-edit", "demo-approve"],
-  );
 });
 
 test("sibling small-pill rows stay within the audited proposal and consent actions", async () => {
@@ -168,11 +113,6 @@ test("sibling small-pill rows stay within the audited proposal and consent actio
       file: "ConsentBanner.astro",
       className: "flex shrink-0 gap-3",
       labels: ["consent.decline", "consent.accept"],
-    },
-    {
-      file: "OrbitDemo.astro",
-      className: "demo-preview-actions",
-      labels: ["demo.reject", "demo.edit", "demo.approve"],
     },
   ]);
 });
@@ -657,50 +597,43 @@ test("the downloads panel leaves the flow, moves only opacity and translate and 
   assert.match(rule(".hero-controls"), /position:\s*relative/);
 });
 
-test("the live Orbit demo lives only in the features section and the hero holds none of its ids", () => {
+test("the features section holds no live Orbit demo and the hero holds no id", () => {
   const features = sections.find((node) => attributes(node)["data-section"] === "features");
   const hero = sections.find((node) => attributes(node)["data-section"] === "hero");
   const demoId = (node) => /^(?:orbit-demo|demo-)/.test(attributes(node).id ?? "");
-  const live = descendants(features).filter(demoId);
-  assert.ok(live.some((node) => attributes(node).id === "orbit-demo"));
-  assert.equal(live.filter((node) => attributes(node).id === "orbit-demo").length, 1);
+  assert.equal(descendants(features).filter(demoId).length, 0);
   assert.equal(descendants(hero).filter(demoId).length, 0);
+  assert.equal(existsSync("src/components/OrbitDemo.astro"), false);
   assert.equal(existsSync("src/components/InertCopy.astro"), false);
 });
 
-test("the first two feature rows hold the interactive demo and the interactive week card", () => {
+test("the first feature row holds the interactive week card", () => {
   const features = sections.find((node) => attributes(node)["data-section"] === "features");
-  const [demo, week] = descendants(features).filter((node) =>
+  const [week] = descendants(features).filter((node) =>
     Object.hasOwn(attributes(node), "data-example-row"),
   );
-  assert.ok(descendants(demo).some((node) => attributes(node).id === "demo-approve"));
   assert.ok(
     descendants(week).some(
       (node) => node.name === "ProductCard" && attributes(node).kind === "week",
     ),
   );
-  for (const row of [demo, week]) {
-    const sentence = descendants(row).find((node) => attributes(node).class === "example-sentence");
-    assert.ok(sentence);
-  }
+  const sentence = descendants(week).find((node) => attributes(node).class === "example-sentence");
+  assert.ok(sentence);
 });
 
-test("the page loads the demo for the features demo and the calendar views for the hero phones", () => {
+test("the page loads the calendar views for the hero phones", () => {
   const entry = readFileSync("src/pages/index.astro", "utf8");
-  assert.match(
-    entry,
-    /target\.matches\("#orbit-demo"\)\) void afterLoad\(\[\(\) => import\("\.\.\/scripts\/demo"\)\]\)/,
-  );
+  assert.doesNotMatch(entry, /orbit-demo/);
   assert.match(
     entry,
     /target\.matches\("\.hero-fan"\)\)\s+void import\("\.\.\/scripts\/demo-views"\)\.catch/,
   );
-  assert.match(entry, /'\.hero-fan, #orbit-demo, \[data-week-card\]/);
+  assert.match(entry, /'\.hero-fan, \[data-week-card\]/);
 });
 
-test("the demo and week sentences exist in both tables without dashes", () => {
+test("the week sentence exists in both tables without dashes", () => {
   for (const language of ["en", "pt-BR"]) {
-    for (const key of ["example.demo", "example.week"]) {
+    for (const key of ["example.week"]) {
       const value = copyTables.landingCopy[language][key];
       assert.ok(value, `${language} ${key}`);
       assert.ok([...value].every((char) => ![8211, 8212].includes(char.charCodeAt(0))));

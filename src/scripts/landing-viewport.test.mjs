@@ -434,7 +434,7 @@ test("phone text uses whole-word two-line ellipses without pushing out the habit
     rule.selector.includes(".phone-slide .habit-name,"),
   );
   assert.ok(text);
-  for (const selector of [".proactive-line p", ".demo-habit .t-row", ".demo-request"]) {
+  for (const selector of [".proactive-line p", ".chat-request"]) {
     assert.ok(text.selector.includes(`.phone-slide ${selector}`));
   }
   for (const declaration of [
@@ -461,7 +461,6 @@ test("phone screens share the app header and content top inset at every width", 
     /\.phone-app-header\s*\{[^}]*min-block-size:\s*56px;[^}]*padding-inline:\s*16px;/,
   );
   assert.match(base, /\.phone-content\s*\{[^}]*padding-block-start:\s*16px;/);
-  assert.match(base, /\.phone-slide \.orbit-demo\s*\{[^}]*gap:\s*0;[^}]*padding:\s*0;/);
   assert.match(base, /\.phone-today-content\s*\{[^}]*gap:\s*16px;/);
 });
 
@@ -706,10 +705,6 @@ test("Orbit marks mirror the canonical mascot sources and the lockup", () => {
   const mascot = readFileSync("src/components/OrbitMascot.astro", "utf8");
   for (const file of ["orbit-mascot", "orbit-mascot-feliz", "orbit-mascot-small"])
     assert.match(mascot, new RegExp(`public/brand/${file}\\.svg\\?raw`));
-  assert.match(
-    readFileSync("src/components/OrbitDemo.astro", "utf8"),
-    /<OrbitMascot size=\{16\} \/>/,
-  );
 });
 
 test("the ring tilt, opening and radius have one owner, so the moon stays on the ring", () => {
@@ -844,10 +839,6 @@ test("compact habit rows use the owner's pill and rounded-square check standard"
   assert.match(global, /--radius-xl:\s*20px/);
   assert.match(global, /--color-hairline-ghost:\s*rgba\(255, 255, 255, 0\.1\)/);
   assert.match(global, /--color-bg-card:\s*rgba\(250, 250, 250, 0\.04\)/);
-  assert.match(
-    css,
-    /\.demo-preview-actions \.pill-sm\s*\{[^}]*border-radius:\s*var\(--radius-full\)/,
-  );
 });
 
 test("the phone derives its width from the pinned height at its real device ratio", () => {
@@ -906,7 +897,6 @@ test("the hero keeps three phones at phone width and holds no floating card, car
     css,
     /hero-products|\.hero-side(?![-\w])|hero-float|hero-pager|hero-phrase|carousel-segment|carousel-marker|data-hero-float/,
   );
-  assert.doesNotMatch(readFileSync("src/components/OrbitDemo.astro", "utf8"), /demo-playback/);
   assert.doesNotMatch(hero, /id="hero-playback"/);
 });
 
@@ -1014,20 +1004,9 @@ test("back to top appears past the hero and yields to footer links and consent",
   assert.match(css, /\.back-to-top\s*\{[^}]*inline-size:\s*48px;[^}]*block-size:\s*48px/);
 });
 
-test("proposal action options stay in one trailing row with a fixed 12px gap", () => {
-  const rows = [...css.matchAll(/^\.demo-preview-actions\s*\{([^}]+)\}/gm)];
-  assert.ok(rows.length);
-  for (const [, declarations] of rows) {
-    assert.match(declarations, /flex-wrap:\s*nowrap\s*;/);
-    assert.match(declarations, /gap:\s*12px\s*;/);
-    assert.match(declarations, /justify-content:\s*flex-end\s*;/);
-  }
-  assert.match(css, /\.demo-preview-actions \.pill-sm\s*\{[^}]*flex-shrink:\s*0/);
-});
-
 test("phone content has no vertical scroller or viewport-dependent thread cap", () => {
   for (const rule of stylesheetRules(css)) {
-    if (!/\.(?:phone|demo)-/.test(rule.selector)) continue;
+    if (!/\.phone-/.test(rule.selector)) continue;
     assert.doesNotMatch(rule.declarations, /overflow-y:\s*(?:auto|scroll)|max-block-size:/);
   }
   assert.doesNotMatch(readFileSync("src/components/Hero.astro", "utf8"), /data-lenis-prevent/);
@@ -1035,51 +1014,6 @@ test("phone content has no vertical scroller or viewport-dependent thread cap", 
     readFileSync("src/scripts/landing-motion.ts", "utf8"),
     /closest\("\.phone-carousel/,
   );
-  assert.doesNotMatch(
-    readFileSync("src/scripts/demo.ts", "utf8"),
-    /scrollIntoView|scrollTop = thread.scrollHeight/,
-  );
-});
-
-test("chat chips and composer occupy separate rows with their full targets in vertical flow", async () => {
-  const { parse } = await import("@astrojs/compiler");
-  const { ast } = await parse(readFileSync("src/components/OrbitDemo.astro", "utf8"));
-  const find = (node, className) => {
-    if (node.attributes?.some(({ name, value }) => name === "class" && value === className)) {
-      return node;
-    }
-    return node.children?.map((child) => find(child, className)).find(Boolean);
-  };
-  const area = find(ast, "demo-input-area");
-  assert.deepEqual(
-    area.children
-      .filter((node) => node.name)
-      .map((node) => node.attributes.find(({ name }) => name === "class").value),
-    ["demo-examples", "demo-composer"],
-  );
-  const base = unconditionalRules(css);
-  assert.match(
-    base,
-    /\.demo-input-area\s*\{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*max-content max-content;/,
-  );
-  assert.match(base, /\.demo-chip\s*\{[^}]*min-block-size:\s*48px;/);
-  assert.match(base, /\.demo-examples\s*\{[^}]*padding-block:\s*0;[^}]*margin-block:\s*0;/);
-  for (const [, selectors, declarations] of css.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
-    if (!/\.demo-(?:input-area|examples|composer|chip)(?![\w:-])/.test(selectors)) continue;
-    if (selectors.includes("::before")) {
-      assert.doesNotMatch(
-        declarations,
-        /(?:padding|margin|(?:min-)?(?:inline|block)-size|transform|translate|grid-row|grid-area):/,
-        selectors,
-      );
-      continue;
-    }
-    assert.doesNotMatch(declarations, /position:\s*(?:absolute|fixed)/, selectors);
-    assert.doesNotMatch(declarations, /(?:margin|inset)[\w-]*:[^;]*-\d/, selectors);
-    assert.doesNotMatch(declarations, /(?:transform|translate|grid-row|grid-area):/, selectors);
-  }
-  assert.doesNotMatch(css, /^\.demo-chip::before/gm, "reach expansion is scoped to the phone");
-  assert.match(css, /\.demo-preview\s*\{[^}]*padding:\s*24px;/);
 });
 
 test("the hero phones arrive on the scroll timeline with a 24px lift and no change of opacity", () => {

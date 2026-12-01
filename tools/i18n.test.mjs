@@ -27,7 +27,7 @@ function harness({ cookie = "", language = "en-US", serverRendered = false } = {
   const toggle = element();
   const label = element();
   const headline = element({ "data-i18n": "hero.title" });
-  const continuation = element({ "data-i18n": "demo.start.request" });
+  const caption = element({ "data-i18n": "ask.proposed" });
   const placeholder = element({ "data-i18n-placeholder": "ios.placeholder" });
   const description = element({ "data-i18n-content": "meta.description" });
   const nav = element({ "data-i18n-label": "nav.label" });
@@ -51,7 +51,7 @@ function harness({ cookie = "", language = "en-US", serverRendered = false } = {
       queries.push(selector);
       return (
         {
-          "[data-i18n]": [headline, continuation],
+          "[data-i18n]": [headline, caption],
           "[data-copy-en]": [landingNode],
           "[data-copy-label-en]": [chartLabel],
           "[data-price]": displayedPrices,
@@ -108,7 +108,7 @@ function harness({ cookie = "", language = "en-US", serverRendered = false } = {
     toggle,
     label,
     headline,
-    continuation,
+    caption,
     placeholder,
     description,
     nav,
@@ -151,7 +151,7 @@ test("the actual toggle switches prose, placeholder, labels, metadata and struct
     if (h.document.documentElement.lang !== lang) h.toggle.listeners.get("click")();
     const table = h.tables[lang];
     assert.equal(h.headline.textContent, table["hero.title"]);
-    assert.equal(h.continuation.textContent, table["demo.start.request"]);
+    assert.equal(h.caption.textContent, table["ask.proposed"]);
     assert.equal(h.placeholder.attributes.placeholder, table["ios.placeholder"]);
     assert.equal(h.nav.attributes["aria-label"], table["nav.label"]);
     assert.equal(h.description.attributes.content, table["meta.description"]);
@@ -232,27 +232,6 @@ test("allowances name AI messages, so Orbit keeps one meaning in a sentence", ()
   assert.equal(landingTables["pt-BR"]["pricing.pro.ai"], "250 mensagens de IA por semana");
   assert.match(landingTables.en["faq.plans.a"], /^250 AI messages a week/);
   assert.match(landingTables["pt-BR"]["faq.plans.a"], /^250 mensagens de IA por semana/);
-});
-
-test("pt-BR demo repeat labels name every time of day with the same adverbial form", () => {
-  const { tables } = harness();
-  const repeatKeys = Object.keys(tables["pt-BR"]).filter((key) =>
-    /^demo\..+\.(?:alternateRepeat|repeat|secondRepeat)$/u.test(key),
-  );
-  assert.ok(repeatKeys.length > 0);
-  for (const key of repeatKeys) {
-    const timeOfDay = tables["pt-BR"][key].split(" · ").at(-1);
-    assert.match(timeOfDay, /^(?:De manhã|À tarde|À noite)$/u, key);
-  }
-});
-
-test("the demo editor asks each question in the person's words", () => {
-  const { tables } = harness();
-  for (const [lang, table] of Object.entries(tables)) {
-    for (const key of ["demo.name", "demo.schedule"]) {
-      assert.match(table[key], /\?$/u, `${lang}: ${key}`);
-    }
-  }
 });
 
 test("switching the real language toggle updates every landing copy attribute, chart name and configured price", () => {
