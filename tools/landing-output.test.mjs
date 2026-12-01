@@ -213,28 +213,19 @@ test("the built eight-entry inventory opts in only the intended HTTPS anchors", 
   );
   const entry = (nodes) => nodes.filter((node) => Object.hasOwn(attrs(node), "data-app-entry"));
   const homeEntries = entry(home);
-  assert.equal(homeEntries.length, 7);
+  assert.equal(homeEntries.length, 6);
   assert.deepEqual(
     homeEntries.map((node) => attrs(node).href),
-    [
-      expectedApp,
-      expectedApp,
-      expectedApp,
-      expectedApp,
-      `${expectedApp}/upgrade`,
-      expectedApp,
-      expectedApp,
-    ],
+    [expectedApp, expectedApp, expectedApp, `${expectedApp}/upgrade`, expectedApp, expectedApp],
   );
   assert.ok(homeEntries.every((node) => node.name === "a" && !attrs(node).target));
   assert.deepEqual(
     entry(confirmed).map((node) => attrs(node).href),
     [expectedApp],
   );
-  assert.equal(attrs(homeEntries[2]).id, "demo-continue-link");
   assert.deepEqual(
     homeEntries.map((node) => attrs(node)["data-analytics-surface"]),
-    ["header", "hero", undefined, "pricing_free", "pricing_pro", "footer", undefined],
+    ["header", "hero", "pricing_free", "pricing_pro", "footer", undefined],
   );
   for (const href of [
     expectedPlay,

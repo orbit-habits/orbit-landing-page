@@ -19,7 +19,7 @@ import { appUrl, googlePlayUrl } from "../config/links";
     <Header appUrl={appUrl} />
     <main id="main-content" tabindex="-1">
       <Hero appUrl={appUrl} googlePlayUrl={googlePlayUrl} />
-      <FeatureRows appUrl={appUrl} />
+      <FeatureRows />
       <Pricing appUrl={appUrl} />
       {!appStoreUrl && <IosWaitlist />}
       <Faq />
@@ -65,7 +65,6 @@ import { appUrl, googlePlayUrl } from "../config/links";
               .querySelectorAll("[data-clock-pending]")
               .forEach((view) => view.removeAttribute("data-clock-pending")),
           );
-        if (target.matches("#orbit-demo")) void afterLoad([() => import("../scripts/demo")]);
         if (target.matches("#faq")) void afterLoad([() => import("../scripts/faq")]);
         if (target.matches("#pricing")) void afterLoad([() => import("../scripts/pricing")]);
         if (target.matches("#ios")) void afterLoad([() => import("../scripts/waitlist")]);
@@ -85,7 +84,7 @@ import { appUrl, googlePlayUrl } from "../config/links";
   );
   document
     .querySelectorAll(
-      '.hero-fan, #orbit-demo, [data-week-card], [data-section="features"], #faq, [data-orbit-guide], #pricing, #ios',
+      '.hero-fan, [data-week-card], [data-section="features"], #faq, [data-orbit-guide], #pricing, #ios',
     )
     .forEach((surface) => previewObserver.observe(surface));
 </script>

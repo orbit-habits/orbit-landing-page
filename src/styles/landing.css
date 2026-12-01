@@ -180,8 +180,6 @@
   overflow: clip;
 }
 .phone-screen {
-  --phone-reach-size: calc(44px / var(--phone-scale));
-  --phone-reach-floor: calc(24px / var(--phone-scale));
   container-type: inline-size;
   contain: strict;
   position: absolute;
@@ -194,114 +192,6 @@
   padding-block-end: 34px;
   transform: scale(var(--phone-scale));
   transform-origin: top left;
-}
-.phone-screen :is(button, a, .demo-composer-field, .demo-edit-field) {
-  position: relative;
-}
-.phone-screen :is(button, a, .demo-composer-field, .demo-edit-field)::before {
-  --phone-reach-inset: min(0px, calc((100% - var(--phone-reach-size)) / 2));
-  --phone-reach-floor-inset: min(0px, calc((100% - var(--phone-reach-floor)) / 2));
-  content: "";
-  position: absolute;
-  inset-block: var(--phone-reach-inset);
-  inset-inline: var(--phone-reach-inset);
-  border-radius: inherit;
-}
-.phone-screen :is(.demo-composer-field, .demo-edit-field) {
-  isolation: isolate;
-}
-.phone-screen :is(.demo-composer-field, .demo-edit-field)::before {
-  z-index: 0;
-}
-.phone-screen :is(.demo-composer-field, .demo-edit-field) :is(input, select) {
-  position: relative;
-  z-index: 1;
-}
-.phone-screen .demo-preview-actions > button::before {
-  --phone-proposal-inline-start: var(--phone-reach-inset);
-  --phone-proposal-inline-end: var(--phone-reach-inset);
-  --phone-proposal-block-start: max(-24px, var(--phone-reach-inset));
-  inset-inline-start: var(--phone-proposal-inline-start);
-  inset-inline-end: var(--phone-proposal-inline-end);
-  inset-block-start: var(--phone-proposal-block-start);
-  inset-block-end: min(
-    0px,
-    calc(100% - var(--phone-reach-size) - var(--phone-proposal-block-start))
-  );
-}
-.phone-screen .demo-preview-actions > :not(:first-child)::before {
-  --phone-proposal-inline-start: max(-6px, var(--phone-reach-inset));
-}
-.phone-screen .demo-preview-actions > :not(:last-child)::before {
-  --phone-proposal-inline-end: max(-6px, var(--phone-reach-inset));
-}
-.phone-screen .demo-preview-actions > :first-child::before {
-  inset-inline-start: min(
-    0px,
-    calc(100% - var(--phone-reach-size) - var(--phone-proposal-inline-end))
-  );
-}
-.phone-screen .demo-preview-actions > :last-child::before {
-  inset-inline-end: min(
-    0px,
-    calc(100% - var(--phone-reach-size) - var(--phone-proposal-inline-start))
-  );
-}
-.phone-screen .demo-examples > :not(:first-child)::before {
-  inset-inline-start: max(-4px, var(--phone-reach-inset));
-}
-.phone-screen .demo-examples > :not(:last-child)::before {
-  inset-inline-end: max(-4px, var(--phone-reach-inset));
-}
-.phone-screen .demo-chip::before {
-  --phone-chip-block-end: max(-6px, var(--phone-reach-inset));
-  inset-block-start: max(
-    -16px,
-    min(0px, calc(100% - var(--phone-reach-size) - var(--phone-chip-block-end)))
-  );
-  inset-block-end: var(--phone-chip-block-end);
-}
-.phone-screen :is(.demo-composer-field, .demo-send)::before {
-  --phone-composer-block-start: max(-10px, var(--phone-reach-inset));
-  inset-block-start: var(--phone-composer-block-start);
-  inset-block-end: max(
-    -20px,
-    min(0px, calc(100% - var(--phone-reach-size) - var(--phone-composer-block-start)))
-  );
-}
-.phone-screen .demo-composer-field::before {
-  inset-inline-end: 0;
-}
-.phone-screen .demo-send::before {
-  inset-block: min(var(--phone-reach-floor-inset), max(-4px, var(--phone-reach-inset)));
-  inset-inline-start: 0;
-  inset-inline-end: min(
-    0px,
-    calc(100% - var(--phone-reach-floor)),
-    max(-4px, calc(100% - var(--phone-reach-size)))
-  );
-}
-.phone-screen .demo-edit-field::before {
-  inset-block: min(var(--phone-reach-floor-inset), max(-4px, var(--phone-reach-inset)));
-}
-.phone-screen .demo-edit-name::before {
-  inset-block-start: var(--phone-reach-inset);
-}
-.phone-screen .demo-save::before {
-  inset-block-start: min(var(--phone-reach-floor-inset), max(-4px, var(--phone-reach-inset)));
-}
-.phone-screen .demo-today > .habit-row::before {
-  inset-block: min(var(--phone-reach-floor-inset), max(-8px, var(--phone-reach-inset)));
-}
-.phone-screen .demo-today > .habit-row[data-first-visible]::before {
-  inset-block-start: min(var(--phone-reach-floor-inset), max(-16px, var(--phone-reach-inset)));
-}
-.phone-screen .demo-today > .habit-row[data-last-visible]::before {
-  inset-block-end: min(var(--phone-reach-floor-inset), max(-16px, var(--phone-reach-inset)));
-}
-.phone-screen .demo-continue .text-link::before {
-  inset-block-start: min(var(--phone-reach-floor-inset), max(-8px, var(--phone-reach-inset)));
-  inset-block-end: min(var(--phone-reach-floor-inset), max(-16px, var(--phone-reach-inset)));
 }
 .device-status {
   display: grid;
@@ -337,23 +227,6 @@
   background: var(--color-fg-2);
   pointer-events: none;
 }
-.orbit-demo {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: 24px;
-  min-block-size: 0;
-  padding: 16px;
-}
-.demo-thread {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: 16px;
-  min-block-size: 0;
-  padding: 16px;
-  overflow: visible;
-}
 .phone-app-header {
   display: flex;
   align-items: center;
@@ -368,26 +241,7 @@
 .phone-app-header svg {
   color: var(--color-fg-1);
 }
-.demo-exchange {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-}
-.demo-response {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-}
-.demo-message {
-  display: flex;
-  align-items: start;
-  gap: 8px;
-  padding: 0;
-}
-.demo-message > svg {
-  flex-shrink: 0;
-}
-.demo-request {
+.chat-request {
   justify-self: end;
   max-inline-size: 80%;
   padding: 12px 16px;
@@ -395,58 +249,7 @@
   background: var(--color-bg-well);
   font-size: var(--fs-base);
 }
-.demo-preview {
-  display: grid;
-  gap: 24px;
-  padding: 24px;
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-card);
-  box-shadow: inset 0 0 0 1px var(--color-hairline);
-}
-.demo-proposed {
-  color: var(--color-fg-2);
-}
-.demo-habits {
-  display: grid;
-  gap: 8px;
-}
-.demo-habit {
-  display: flex;
-  align-items: center;
-  min-block-size: 52px;
-  padding: 12px;
-  gap: 12px;
-}
-.demo-habit-copy {
-  display: grid;
-  flex: 1;
-  gap: 4px;
-  min-inline-size: 0;
-}
-.demo-preview:has(.demo-edit-form:not([hidden])) :is(.demo-habits, .demo-preview-actions) {
-  display: none;
-}
-.demo-preview-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
-}
-.demo-preview-actions .pill-sm {
-  flex-shrink: 0;
-  min-inline-size: 0;
-  border-radius: var(--radius-full);
-  block-size: 44px;
-  padding-inline: 18px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  gap: 7px;
-}
-.demo-preview-actions .pill-sm:has(svg) {
-  padding-inline-start: 16px;
-}
-.demo-input-area {
+.chat-input-area {
   display: grid;
   grid-template-rows: max-content max-content;
   align-content: start;
@@ -455,45 +258,7 @@
   padding: 16px;
   border-block-start: 1px solid var(--color-hairline);
 }
-.demo-examples {
-  display: flex;
-  gap: 8px;
-  padding-block: 0;
-  margin-block: 0;
-  overflow: visible;
-}
-.demo-chip {
-  position: relative;
-  flex-shrink: 0;
-  min-block-size: 48px;
-  padding: 12px;
-  border-radius: var(--radius-full);
-  box-shadow: inset 0 0 0 1px var(--color-hairline);
-  background: var(--color-bg-well);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: var(--lh-meta);
-  color: var(--color-fg-2);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.demo-chip:focus-visible {
-  outline-offset: -2px;
-}
-.demo-chip[aria-pressed="true"] {
-  background: var(--color-bg-well);
-  color: var(--color-fg-2);
-  box-shadow: inset 0 0 0 1px var(--color-hairline-strong);
-}
-.demo-today {
-  display: grid;
-  gap: 16px;
-}
-.demo-today h3 {
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-}
-.demo-composer {
+.chat-composer {
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -505,7 +270,7 @@
   font-size: 16px;
   color: var(--color-fg-3);
 }
-.demo-send {
+.chat-send {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -515,11 +280,7 @@
   background: var(--color-bg-well);
   color: var(--color-fg-3);
 }
-.demo-composer[data-has-text] .demo-send {
-  background: var(--color-primary);
-  color: var(--color-fg-on-primary);
-}
-.demo-send svg {
+.chat-send svg {
   inline-size: 20px;
   block-size: 20px;
 }
@@ -923,7 +684,6 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .language-toggle:hover,
-  .demo-chip:hover,
   .faq-list summary:hover {
     background: var(--color-bg-hover);
   }
@@ -991,7 +751,7 @@
   .trust-fact dt {
     font-size: var(--fs-xl);
   }
-  .demo-input-area {
+  .chat-input-area {
     margin-block-start: auto;
   }
 }
@@ -1075,7 +835,6 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .product-card,
   .hero-device,
-  .demo-preview,
   .habit-row {
     background: var(--color-bg-elev);
   }
@@ -1086,8 +845,7 @@
   }
 }
 .brand:active,
-.language-toggle:active,
-.demo-chip:active {
+.language-toggle:active {
   background: var(--color-bg-hover);
 }
 .faq-list summary:active {
@@ -1556,19 +1314,6 @@ button.metric-bar-track:focus-visible {
   inline-size: 100%;
   max-inline-size: 400px;
 }
-.feature-phone {
-  --hero-device-bezel: 4px;
-  position: relative;
-  inline-size: min(100%, 360px);
-  aspect-ratio: 9 / 19.5;
-  padding: var(--hero-device-bezel);
-  border-radius: clamp(28px, 4vw, 48px);
-  background: var(--color-bg-elev);
-  box-shadow: inset 0 0 0 1px var(--color-hairline-strong);
-}
-.feature-phone .device-screen {
-  border-radius: clamp(20px, 3vw, 40px);
-}
 .example-app .product-week {
   justify-self: center;
 }
@@ -1590,7 +1335,7 @@ button.metric-bar-track:focus-visible {
   font-size: var(--fs-lg);
   line-height: var(--lh-row);
 }
-.example-app .demo-request {
+.example-app .chat-request {
   font-size: var(--fs-sm);
 }
 .example-app .metric-bar-track {
@@ -2000,9 +1745,8 @@ button.metric-bar-track:focus-visible {
 }
 .phone-slide .habit-name,
 .phone-slide .proactive-line p,
-.phone-slide .demo-habit .t-row,
-.phone-slide .demo-request,
-.phone-slide .demo-request-text {
+.phone-slide .chat-request,
+.phone-slide .chat-request-text {
   inline-size: 100%;
   min-inline-size: 0;
   display: -webkit-box;
@@ -2014,11 +1758,6 @@ button.metric-bar-track:focus-visible {
   word-break: normal;
   white-space: normal;
 }
-.phone-slide .orbit-demo {
-  inline-size: 100%;
-  gap: 0;
-  padding: 0;
-}
 .phone-slide .phone-app-header .phone-heading {
   font-size: 16px;
 }
@@ -2026,102 +1765,10 @@ button.metric-bar-track:focus-visible {
   font-family: var(--font-display);
   font-size: var(--fs-xl);
 }
-.phone-slide .demo-preview .t-row,
-.phone-slide .demo-preview .t-secondary,
-.phone-slide .demo-thread .t-body {
-  font-size: 14px;
-}
-.demo-exchange {
-  margin-block-start: 0;
-}
-.demo-composer-field {
+.chat-composer-field {
   display: grid;
   flex: 1;
   min-inline-size: 0;
-}
-.demo-composer input {
-  inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: 48px;
-  padding: 8px 12px;
-  font-size: 16px;
-  color: var(--color-fg-1);
-}
-.demo-composer input::placeholder {
-  color: var(--color-fg-3);
-}
-.demo-composer:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-.demo-composer input:focus-visible {
-  outline: none;
-}
-.demo-thread {
-  touch-action: pan-y;
-}
-.demo-edit-form {
-  display: grid;
-  grid-template-columns: 80px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px 12px;
-  font-size: 14px;
-}
-.demo-edit-field {
-  display: grid;
-  min-inline-size: 0;
-}
-.demo-save {
-  grid-column: 1 / -1;
-}
-.demo-edit-form input,
-.demo-edit-form select,
-.demo-save {
-  inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: 48px;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-field);
-  color: var(--color-fg-1);
-  font-size: 16px;
-}
-.demo-edit-form input,
-.demo-edit-form select {
-  box-shadow: inset 0 0 0 1px var(--color-border-control);
-}
-@media (hover: hover) and (pointer: fine) {
-  .demo-composer:hover:not(:focus-within, :has(button:hover)),
-  .demo-edit-form input:hover:not(:focus-within),
-  .demo-edit-form select:hover:not(:focus-within) {
-    box-shadow: inset 0 0 0 1px var(--color-border-control);
-  }
-}
-.demo-edit-form input:focus-visible,
-.demo-edit-form select:focus-visible {
-  outline-offset: -2px;
-}
-.demo-save {
-  background: var(--color-primary);
-  color: var(--color-fg-on-primary);
-  cursor: pointer;
-}
-.demo-continue {
-  display: grid;
-  gap: 12px;
-  font-size: 14px;
-}
-.demo-continue .text-link {
-  white-space: normal;
-  color: var(--color-primary-soft);
-}
-@media (hover: hover) and (pointer: fine) {
-  .demo-continue .text-link:hover {
-    color: var(--color-fg-1);
-  }
-}
-.demo-continue .text-link:active {
-  color: var(--color-fg-1);
 }
 
 @media (width < 768px) {
@@ -2425,28 +2072,16 @@ html[lang="pt-BR"] .downloads-badge-pt {
 .brand,
 .language-toggle,
 .billing-option,
-.demo-chip,
-.demo-composer,
-.demo-save,
 .calendar-nav-button,
 .calendar-month-title,
 .day-cell-circle,
 .back-to-top,
 .skip-to-content,
-#waitlist-email,
-.demo-edit-form input,
-.demo-edit-form select {
+#waitlist-email {
   transition-property: background-color, color, box-shadow, opacity, scale;
   transition-duration:
     var(--duration-hover-control), var(--duration-hover-control), var(--duration-hover-control),
     var(--duration-fast), var(--duration-fast);
-  transition-timing-function: var(--ease-standard);
-}
-.demo-send {
-  transition-property: background-color, color, opacity, scale;
-  transition-duration:
-    var(--duration-hover-control), var(--duration-hover-control), var(--duration-fast),
-    var(--duration-fast);
   transition-timing-function: var(--ease-standard);
 }
 .habit-row[data-habit-toggle],
@@ -2462,30 +2097,15 @@ html[lang="pt-BR"] .downloads-badge-pt {
 }
 .language-toggle:active,
 .billing-option:active,
-.demo-chip:active,
-.demo-send:enabled:active,
-.demo-save:active,
 .back-to-top:active {
   scale: 0.96;
 }
-.demo-composer .demo-send:focus-visible {
-  outline-offset: -2px;
-  box-shadow: inset 0 0 0 4px var(--color-bg);
-}
-.demo-save:focus-visible {
-  outline-color: var(--color-fg-on-primary);
-  outline-offset: -2px;
-}
 @media (hover: hover) and (pointer: fine) {
-  .back-to-top:hover,
-  .demo-save:hover,
-  .demo-composer[data-has-text] .demo-send:hover {
+  .back-to-top:hover {
     background: var(--color-primary-hover);
   }
 }
-.back-to-top:active,
-.demo-save:active,
-.demo-composer[data-has-text] .demo-send:active {
+.back-to-top:active {
   background: var(--color-primary-pressed);
 }
 
@@ -2549,17 +2169,9 @@ html[lang="pt-BR"] .downloads-badge-pt {
   inline-size: 96px;
   block-size: auto;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .landing-shell:has(.orbit-demo :focus-visible, .demo-composer:focus-within) .hero-orbit {
-    --orbit-look-x: 14px;
-    --orbit-look-y: 10px;
-  }
-}
-.landing-shell:has(#demo-today:not([hidden])) .hero-orbit .orbit-eyes-pill,
 .ios-section:has(#waitlist-status[data-kind="success"]:not(:empty)) .orbit-eyes-pill {
   opacity: 0;
 }
-.landing-shell:has(#demo-today:not([hidden])) .hero-orbit .orbit-eyes-happy,
 .ios-section:has(#waitlist-status[data-kind="success"]:not(:empty)) .orbit-eyes-happy {
   opacity: 1;
 }

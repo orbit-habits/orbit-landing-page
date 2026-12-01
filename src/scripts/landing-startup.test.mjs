@@ -8,8 +8,8 @@ import { scriptsFrom } from "./html.test-helper.mjs";
 
 const deferred = ["back-to-top", "scroll", "header-scroll", "waitlist-section"];
 const sectionScripts = [
-  { name: "pricing", target: 6 },
-  { name: "waitlist", target: 7 },
+  { name: "pricing", target: 5 },
+  { name: "waitlist", target: 6 },
 ];
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const firstViewport = [
@@ -43,7 +43,6 @@ function harness({
     "[data-week-card]",
     "#faq",
     "[data-orbit-guide]",
-    "#orbit-demo",
     "#pricing",
     "#ios",
   ].map((selector) => ({
@@ -185,7 +184,6 @@ for (const [opening, closing] of [
     await h.drain();
     for (const name of [...deferred, "product-metrics", "demo-views"])
       assert.ok(h.bindings.some((binding) => binding.name === name));
-    assert.ok(!h.bindings.some(({ name }) => name === "demo"));
   });
 }
 
@@ -209,37 +207,6 @@ for (const scheduler of [false, true]) {
     });
   }
 
-  test(`the demo and the chart controls wait for load in separate tasks, the calendar does not (scheduler: ${scheduler})`, async () => {
-    const h = harness({ scheduler });
-    h.intersect(5);
-    h.intersect(1);
-    await flush();
-    assert.deepEqual(
-      h.bindings.map(({ name }) => name),
-      [...firstViewport.map(({ name }) => name), "demo-views"],
-    );
-    assert.equal(h.continuations.length, 0);
-    h.load();
-    await h.drain();
-    const previews = ["demo", "product-metrics"].map((name) =>
-      h.bindings.find((binding) => binding.name === name),
-    );
-    assert.ok(previews.every((preview) => preview?.task > 0));
-    assert.equal(new Set(previews.map(({ task }) => task)).size, previews.length);
-    for (const name of deferred) assert.ok(h.bindings.some((binding) => binding.name === name));
-  });
-
-  test(`the features demo loads the demo and nothing from the features (scheduler: ${scheduler})`, async () => {
-    const h = harness({ scheduler });
-    h.intersect(5);
-    h.load();
-    await h.drain();
-    const names = h.bindings.map(({ name }) => name);
-    assert.ok(names.includes("demo"));
-    for (const name of ["product-metrics", ...demoViewModules])
-      assert.ok(!names.includes(name), name);
-  });
-
   test(`the hero phones load the calendar views at once and not the demo (scheduler: ${scheduler})`, async () => {
     const h = harness({ scheduler });
     h.intersect(0);
@@ -251,17 +218,16 @@ for (const scheduler of [false, true]) {
     h.load();
     await h.drain();
     const names = h.bindings.map(({ name }) => name);
-    for (const name of ["demo", "product-metrics", "week"]) assert.ok(!names.includes(name), name);
+    for (const name of ["product-metrics", "week"]) assert.ok(!names.includes(name), name);
   });
 
-  test(`a direct visit below the hero binds feature controls without loading the demo (scheduler: ${scheduler})`, async () => {
+  test(`a direct visit below the hero binds feature controls (scheduler: ${scheduler})`, async () => {
     const h = harness({ scheduler });
     h.intersect(1);
     h.load();
     await h.drain();
     assert.ok(h.bindings.some(({ name }) => name === "product-metrics"));
     assert.ok(h.bindings.some(({ name }) => name === "demo-views"));
-    assert.ok(!h.bindings.some(({ name }) => name === "demo"));
   });
 }
 
@@ -276,7 +242,7 @@ test("the hero week card loads its renderer when it comes into view, without wai
   assert.deepEqual(h.mounts, [{ name: "week", target: h.targets[2] }]);
 });
 
-test("a guide that comes near loads the guide blink after load, without the hero demo", async () => {
+test("a guide that comes near loads the guide blink after load", async () => {
   const h = harness();
   h.intersect(4);
   await flush();
@@ -285,7 +251,6 @@ test("a guide that comes near loads the guide blink after load, without the hero
   await h.drain();
   const names = h.bindings.map(({ name }) => name);
   assert.ok(names.includes("guide-blink"));
-  assert.ok(!names.includes("demo"));
 });
 
 test("the guide blink stays unloaded until a guide comes near", async () => {
@@ -314,7 +279,7 @@ test("a section script never loads after load until its section comes near", asy
   const names = () => h.bindings.map(({ name }) => name);
   for (const { name } of sectionScripts) assert.ok(!names().includes(name), name);
   for (const { name, target } of sectionScripts) {
-    for (const other of [0, 1, 2, 3, 4, 5]) h.intersect(other);
+    for (const other of [0, 1, 2, 3, 4]) h.intersect(other);
     await h.drain();
     assert.ok(!names().includes(name), `${name} waits for its own section`);
     h.intersect(target);
