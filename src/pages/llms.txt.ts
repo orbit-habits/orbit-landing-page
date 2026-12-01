@@ -1,4 +1,10 @@
-# Orbit
+import { appStoreUrl } from "../config/app-store";
+
+const platforms = appStoreUrl
+  ? "Orbit runs on iPhone, iPad, Android, the web, Mac and Windows. Install it from the App Store or Google Play, open the web app to sign up, or download the Mac or Windows app from the landing page."
+  : "Orbit runs on Android, the web, Mac and Windows. Install it from Google Play, open the web app to sign up, or download the Mac or Windows app from the landing page. An iOS waitlist is available on the landing page.";
+
+const body = `# Orbit
 
 > Orbit is an AI that tracks habits. It helps you start, adjust a routine, or return after a missed day. One name covers the app, the AI and the mascot.
 
@@ -14,7 +20,7 @@ Orbit also provides a Model Context Protocol (MCP) server for connecting compati
 
 ## Platforms
 
-Orbit runs on Android, the web, Mac and Windows. Install it from Google Play, open the web app to sign up, or download the Mac or Windows app from the landing page. An iOS waitlist is available on the landing page.
+${platforms}
 
 ## Pricing
 
@@ -29,3 +35,10 @@ Pro costs US$9.99 per month or US$69.99 per year. A Pro trial starts without a c
 - [Android app on Google Play](https://play.google.com/store/apps/details?id=org.useorbit.app)
 - [Privacy policy](https://app.useorbit.org/privacy)
 - [Terms](https://app.useorbit.org/terms)
+`;
+
+export function GET() {
+  return new Response(body, {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
