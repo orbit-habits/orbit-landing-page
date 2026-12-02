@@ -3,22 +3,23 @@ export type Language = (typeof LANGUAGES)[number];
 
 const en = {
   "plan.free": "Free",
-  "hero.title": "An AI that keeps your routine going.",
+  "hero.title": "Fell off your routine? Start again in one sentence.",
   "hero.platforms": "Android, web and desktop",
   "ios.soon": "Coming soon",
   "ask.composer": "Ask Orbit",
   "ask.proposed": "Proposed, awaiting approval",
   "back.top": "Back to top",
 
-  "meta.title": "Orbit | An AI that keeps your routine going",
+  "meta.title": "Orbit | Fell off your routine? Start again in one sentence",
   "meta.description":
-    "Tell Orbit what you want to do, and it turns that into habits for your day. Nothing changes until you approve it.",
+    "Fell off your routine? Tell Orbit what you did, and it logs your habits. Nothing changes until you approve it.",
   "meta.notFound": "Page not found | Orbit",
   skip: "Skip to content",
   "nav.label": "Main navigation",
   "language.switch": "EN. Switch to Portuguese",
   "header.cta": "Open Orbit",
-  "hero.subtitle": "Orbit helps you start, and start again when you miss a day.",
+  "hero.subtitle":
+    "Tell Orbit what you did. It logs your habits, and your history stays when you miss a day.",
   "hero.cta": "Open Orbit",
   "ios.title": "Orbit is coming to iPhone.",
   "ios.desc": "Join the list to hear when it is ready.",
@@ -53,22 +54,23 @@ export type TranslationKey = PageTranslationKey | WaitlistTranslationKey;
 
 const ptBR: Record<PageTranslationKey, string> = {
   "plan.free": "Grátis",
-  "hero.title": "Uma IA que mantém sua rotina de pé.",
+  "hero.title": "Perdeu o fio da rotina? Recomece com uma frase.",
   "hero.platforms": "Android, web e desktop",
   "ios.soon": "Em breve",
   "ask.composer": "Peça ao Orbit",
   "ask.proposed": "Proposta para você aprovar",
   "back.top": "Voltar ao topo",
 
-  "meta.title": "Orbit | Uma IA que mantém sua rotina de pé",
+  "meta.title": "Orbit | Perdeu o fio da rotina? Recomece com uma frase",
   "meta.description":
-    "Conte para o Orbit o que você quer fazer, e ele transforma isso em hábitos para o seu dia. Nada muda sem a sua aprovação.",
+    "Perdeu o fio da rotina? Conte ao Orbit o que você fez, e ele registra seus hábitos. Nada muda sem a sua aprovação.",
   "meta.notFound": "Página não encontrada | Orbit",
   skip: "Ir para o conteúdo",
   "nav.label": "Navegação principal",
   "language.switch": "pt-BR. Mudar para inglês",
   "header.cta": "Abrir Orbit",
-  "hero.subtitle": "O Orbit ajuda você a começar, e a recomeçar quando perder um dia.",
+  "hero.subtitle":
+    "Conte ao Orbit o que você fez. Ele registra seus hábitos, e seu histórico continua lá quando você perde um dia.",
   "hero.cta": "Abrir Orbit",
   "ios.title": "O Orbit está chegando ao iPhone.",
   "ios.desc": "Entre na lista para saber quando estiver pronto.",
