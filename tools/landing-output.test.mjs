@@ -86,7 +86,10 @@ test("the application metadata describes Orbit as the AI without retired FAQ str
   );
   assert.equal(applications.length, storeUrl ? 5 : 4);
   for (const app of applications) {
-    assert.match(app.description, /^Tell Orbit what you want to do, and it turns that into habits/);
+    assert.match(
+      app.description,
+      /^Fell off your routine\? Tell Orbit what you did, and it logs your habits/,
+    );
     assert.deepEqual(
       app.offers.map(({ price }) => price),
       [0, 9.99, 69.99],

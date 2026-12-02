@@ -5,6 +5,12 @@ import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  HEADLINE_KEYS,
+  TITLE_KEYS,
+  genericHeadlineFindings,
+  headlineText,
+} from "./lib/generic-headline.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -64,6 +70,15 @@ const localeFindings = (file) => {
           key,
           kind: "ai-cliche",
           detail: `"${hit[0]}" in ${JSON.stringify(value)}`,
+        });
+    }
+    if (HEADLINE_KEYS.includes(key) || TITLE_KEYS.includes(key)) {
+      for (const detail of genericHeadlineFindings(headlineText(key, value)))
+        findings.push({
+          file,
+          key,
+          kind: "generic-headline",
+          detail: `${detail} in ${JSON.stringify(value)}`,
         });
     }
     for (const pattern of PLACEHOLDERS) {
@@ -158,7 +173,7 @@ if (mode === "--check") {
     for (const finding of findings)
       console.error(`  [${finding.kind}] ${finding.file} :: ${finding.key} :: ${finding.detail}`);
     console.error(
-      "\nSay the plain thing the string does; store copy in natural case (text-transform owns presentation);\n" +
+      "\nA headline names the pain, who it is for and the promise, never a generic product phrase.\nSay the plain thing the string does; store copy in natural case (text-transform owns presentation);\n" +
         "ship real strings, never placeholders; accents come from tokens, never raw literals.",
     );
     process.exit(1);
