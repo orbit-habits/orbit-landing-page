@@ -21,12 +21,21 @@ const marker = (commit) =>
 
 function harness(
   environment,
-  { force = "false", staging = {}, variables, deployStatus, served, staleReads = 0 } = {},
+  {
+    force = "false",
+    staging = {},
+    indexNow = {},
+    variables,
+    deployStatus,
+    served,
+    staleReads = 0,
+  } = {},
 ) {
   let publicReads = 0;
   let stagingReads = 0;
   const sleeps = [];
   const deploys = [];
+  const logs = [];
   const requests = [];
   const summaries = [];
   const env = {
@@ -56,6 +65,10 @@ function harness(
     if (origin === stagingOrigin || origin === "https://useorbit.org") {
       if (publicReads++ < staleReads) return new Response(marker(previousSha));
       return new Response(marker(served ?? deploys.at(-1).commitId));
+    }
+    if (hostname === "api.indexnow.org") {
+      if (indexNow.error) throw indexNow.error;
+      return new Response(null, { status: indexNow.status ?? 202 });
     }
     if (hostname === "api.github.com") {
       return Response.json(
@@ -88,6 +101,7 @@ function harness(
   };
   return {
     deploys,
+    logs,
     requests,
     summaries,
     sleeps,
@@ -99,7 +113,7 @@ function harness(
           sleeps.push(milliseconds);
         },
         appendFileSync: (path, content) => summaries.push(content),
-        log() {},
+        log: (message) => logs.push(message),
       }),
   };
 }
@@ -134,7 +148,11 @@ for (const environment of ["staging", "production"]) {
   test(`${environment}: refuses to record a deploy that the public origin does not serve`, async () => {
     const run = harness(environment, { served: previousSha });
     await assert.rejects(run.run(), /must serve/);
-    assert.ok(run.requests.every(({ url }) => url.hostname !== "api.github.com"));
+    assert.ok(
+      run.requests.every(
+        ({ url }) => !["api.github.com", "api.indexnow.org"].includes(url.hostname),
+      ),
+    );
   });
 }
 
@@ -208,6 +226,58 @@ test("refuses an unknown release environment before any request", async () => {
   await assert.rejects(run.run(), /Set RELEASE_ENVIRONMENT to production or staging/);
   assert.deepEqual(run.requests, []);
 });
+
+test("production: notifies IndexNow once with the verified key file and logs the HTTP status", async () => {
+  for (const status of [200, 202]) {
+    const run = harness("production", { indexNow: { status } });
+    await run.run();
+    const notices = run.requests.filter(({ url }) => url.hostname === "api.indexnow.org");
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].url.href, "https://api.indexnow.org/indexnow");
+    assert.equal(notices[0].options.method, "POST");
+    assert.equal(notices[0].options.headers["Content-Type"], "application/json; charset=utf-8");
+    const payload = JSON.parse(notices[0].options.body);
+    assert.match(payload.key, /^[0-9a-f]{32}$/);
+    assert.equal(
+      readFileSync(new URL(`../../public/${payload.key}.txt`, import.meta.url), "utf8"),
+      payload.key,
+    );
+    assert.deepEqual(payload, {
+      host: "useorbit.org",
+      key: payload.key,
+      keyLocation: `https://useorbit.org/${payload.key}.txt`,
+      urlList: ["https://useorbit.org/"],
+    });
+    assert.ok(run.logs.includes(`IndexNow https://useorbit.org/: HTTP ${status}`));
+    assert.doesNotMatch(run.summaries.join("\n"), /Warning:.*IndexNow/i);
+  }
+});
+
+test("staging: sends no IndexNow request", async () => {
+  const run = harness("staging");
+  await run.run();
+  assert.deepEqual(
+    run.requests.filter(({ url }) => url.hostname === "api.indexnow.org"),
+    [],
+  );
+});
+
+for (const [failure, indexNow, pattern] of [
+  ["HTTP 500", { status: 500 }, /Warning: IndexNow https:\/\/useorbit\.org\/ returned HTTP 500/],
+  [
+    "a network error",
+    { error: new Error("socket hang up") },
+    /Warning: IndexNow https:\/\/useorbit\.org\/ failed: socket hang up/,
+  ],
+]) {
+  test(`production: warns without failing the release when IndexNow fails with ${failure}`, async () => {
+    const run = harness("production", { indexNow });
+    await run.run();
+    assert.match(run.logs.join("\n"), pattern);
+    assert.match(run.summaries.join("\n"), pattern);
+    assert.match(run.summaries.join("\n"), new RegExp(`Deployed SHA: ${sha}`));
+  });
+}
 
 test("runs the release when node starts the script file, as the release workflow does", () => {
   const script = fileURLToPath(new URL("../scripts/release-landing.mjs", import.meta.url));
