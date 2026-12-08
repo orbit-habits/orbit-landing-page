@@ -22,7 +22,7 @@ The site runs at `http://localhost:4321`. `npm test` runs the source and unit su
 
 - The SVG files in `public/brand/` are byte copies of `orbit-ui-mobile/design/brand/`. Copy them again when that folder changes.
 - `npm run brand:generate` writes the favicons, the ICO, the Apple icon and `logo.png` from these files only.
-- `public/og-image.png` (2400 by 1260) is a byte copy of `thomas-brain/orbit/web/og-image.png`. The generator does not write it.
+- `src/assets/og-image.png` and `public/og-image.png` (2400 by 1260) are byte copies of `thomas-brain/orbit/web/og-image.png`. The generator does not write them.
 
 ## Deployment
 

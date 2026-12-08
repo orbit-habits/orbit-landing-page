@@ -1,5 +1,6 @@
 ---
 import { Font } from "astro:assets";
+import ogImage from "../assets/og-image.png";
 import OrbitMascot from "../components/OrbitMascot.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import "../styles/global.css";
@@ -23,9 +24,9 @@ const {
   titleKey = "meta.title",
 } = Astro.props;
 
-const ogImage = "/og-image.png";
 const siteUrl = Astro.site?.origin || "https://useorbit.org";
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).href;
+const ogImageUrl = new URL(ogImage.src, Astro.site).href;
 import { appStoreUrl } from "../config/app-store";
 import { appUrl, desktopDownloads, googlePlayUrl } from "../config/links";
 const posthogKey = import.meta.env.PUBLIC_POSTHOG_KEY;
@@ -106,14 +107,16 @@ const structuredData = {
     {!noindex && <meta property="og:url" content={canonicalUrl} />}
     <meta property="og:title" content={title} data-i18n-content={titleKey} />
     <meta property="og:description" content={description} data-i18n-content="meta.description" />
-    <meta property="og:image" content={`${siteUrl}${ogImage}`} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content={String(ogImage.width)} />
+    <meta property="og:image:height" content={String(ogImage.height)} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Orbit" />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} data-i18n-content={titleKey} />
     <meta name="twitter:description" content={description} data-i18n-content="meta.description" />
-    <meta name="twitter:image" content={`${siteUrl}${ogImage}`} />
+    <meta name="twitter:image" content={ogImageUrl} />
 
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico" />
