@@ -2,6 +2,8 @@ import { appendFileSync } from "node:fs";
 
 const buildMarkerPattern = /<meta name="orbit-build" content="([0-9a-f]{40})"/;
 const publicOrigin = "https://useorbit.org";
+const indexNowEndpoint = "https://api.indexnow.org/indexnow";
+const indexNowKey = "149a932977f1ed03acd5987bbdc7395c";
 const servedCommitReads = 36;
 const servedCommitInterval = 5_000;
 const failedDeployStatuses = [
@@ -185,9 +187,39 @@ async function recordDeployment(context, environmentUrl) {
   context.log(`GitHub Deployment ${deployment.id} succeeded for ${sha}`);
 }
 
+async function notifyIndexNow(context) {
+  const url = `${publicOrigin}/`;
+  try {
+    const response = await context.fetch(indexNowEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({
+        host: "useorbit.org",
+        key: indexNowKey,
+        keyLocation: `${publicOrigin}/${indexNowKey}.txt`,
+        urlList: [url],
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (response.ok) {
+      context.log(`IndexNow ${url}: HTTP ${response.status}`);
+      return;
+    }
+    const warning = `Warning: IndexNow ${url} returned HTTP ${response.status}`;
+    context.log(warning);
+    context.appendFileSync(context.env.GITHUB_STEP_SUMMARY, `${warning}\n`);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const warning = `Warning: IndexNow ${url} failed: ${detail}`;
+    context.log(warning);
+    context.appendFileSync(context.env.GITHUB_STEP_SUMMARY, `${warning}\n`);
+  }
+}
+
 /**
- * Deploys `env.RELEASE_SHA` to the Render landing service of `env.RELEASE_ENVIRONMENT`, checks
- * polls the build marker of the public origin for about 3 minutes until it serves the SHA, and records a GitHub Deployment. Every side effect
+ * Deploys `env.RELEASE_SHA` to the Render landing service of `env.RELEASE_ENVIRONMENT`,
+ * polls the build marker of the public origin for about 3 minutes until it serves the SHA,
+ * records a GitHub Deployment, and notifies IndexNow on a production release. Every side effect
  * goes through the dependencies, so a test can drive the whole release with fakes.
  */
 export async function release(dependencies) {
@@ -211,6 +243,7 @@ export async function release(dependencies) {
     env.GITHUB_STEP_SUMMARY,
     `## Landing ${context.environment} release\nDeployed SHA: ${sha}\n`,
   );
+  if (production) await notifyIndexNow(context);
 }
 
 if (import.meta.main) {
