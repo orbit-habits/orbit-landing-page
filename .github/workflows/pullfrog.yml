@@ -27,8 +27,10 @@ jobs:
           fetch-depth: 0
       # The step runs the review on the CLAUDE_CODE_OAUTH_TOKEN subscription.
       # The model and effort inputs override the repository config.
+      # The pinned action freezes the commit SHA and the exact pullfrog npm release
+      # of that SHA. A new npm publish does not run until the SHA moves.
       - name: Run agent
-        uses: pullfrog/pullfrog@e9f81154ce83828fc8208d624c5ca9a1174d8909 # v0, release 0.1.83
+        uses: pullfrog/pullfrog/pinned@b11d5d102880961dfd3efc685383784cf8d14b09 # release 0.1.173
         with:
           prompt: ${{ inputs.prompt }}
           model: anthropic/claude-opus-5-5
