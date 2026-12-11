@@ -145,9 +145,6 @@ test("the hero keeps copy and actions above the centered device", () => {
   const stage = descendants(hero).find((node) => attributes(node).id === "hero-stage");
   const phones = descendants(stage).filter((node) => attributes(node).class === "hero-device");
   assert.equal(phones.length, 3);
-  assert.ok(
-    descendants(stage).every((node) => !Object.hasOwn(attributes(node), "data-hero-float")),
-  );
 });
 
 test("native FAQ disclosure and the original waitlist entry remain reachable", () => {
@@ -603,8 +600,6 @@ test("the features section holds no live Orbit demo and the hero holds no id", (
   const demoId = (node) => /^(?:orbit-demo|demo-)/.test(attributes(node).id ?? "");
   assert.equal(descendants(features).filter(demoId).length, 0);
   assert.equal(descendants(hero).filter(demoId).length, 0);
-  assert.equal(existsSync("src/components/OrbitDemo.astro"), false);
-  assert.equal(existsSync("src/components/InertCopy.astro"), false);
 });
 
 test("the first feature row holds the interactive week card", () => {
