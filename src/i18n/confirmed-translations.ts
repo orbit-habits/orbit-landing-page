@@ -12,7 +12,7 @@ const en = {
   "waitlistConfirmed.retry": "Join waitlist",
 };
 
-export type ConfirmedTranslationKey = keyof typeof en;
+type ConfirmedTranslationKey = keyof typeof en;
 
 const ptBR: Record<ConfirmedTranslationKey, string> = {
   "meta.confirmed": "Confirmação da lista | Orbit",

@@ -224,15 +224,6 @@ body {
   color: var(--color-fg-1);
 }
 
-.t-h1 {
-  font-family: var(--font-sans);
-  font-size: var(--fs-2xl);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: var(--lh-tight);
-  color: var(--color-fg-1);
-}
-
 .t-body {
   font-family: var(--font-sans);
   font-size: var(--fs-base);

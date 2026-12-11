@@ -48,8 +48,8 @@ const waitlistEn = {
     "This page does not exist. Return to Orbit to find the app or join the iPhone waitlist.",
 };
 
-export type PageTranslationKey = keyof typeof en;
-export type WaitlistTranslationKey = keyof typeof waitlistEn;
+type PageTranslationKey = keyof typeof en;
+type WaitlistTranslationKey = keyof typeof waitlistEn;
 export type TranslationKey = PageTranslationKey | WaitlistTranslationKey;
 
 const ptBR: Record<PageTranslationKey, string> = {
@@ -198,7 +198,6 @@ const landingEn = {
   "product.walk": "Walk",
   "product.water": "Drink water",
   "product.done": "Done",
-  "product.approved": "Approved. Now in your day.",
   "features.title": "What Orbit does for you",
   "orbit.features": "Tell me what you want. I set up the rest.",
   "orbit.pricing": "You can talk to me on both plans.",
@@ -339,7 +338,6 @@ const landingPt: Record<LandingKey, string> = {
   "product.walk": "Caminhar",
   "product.water": "Beber água",
   "product.done": "Concluído",
-  "product.approved": "Aprovado. Já está no seu dia.",
   "features.title": "O que o Orbit faz por você",
   "orbit.features": "Me conta o que você quer. Eu monto o resto.",
   "orbit.pricing": "Você conversa comigo nos dois planos.",

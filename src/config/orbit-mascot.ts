@@ -35,34 +35,32 @@ export function mascotRig(rigSource: string, happySource: string) {
   };
 }
 
-/** The small static face at 16 and 24, the two sizes the page draws. The ring outline is a hole cut
+/** The small static face at 16, the one small size the page draws. The ring outline is a hole cut
  *  from the planet, so the face shows the real surface behind it on the canvas and on a card. */
 export function smallFaces(smallSource: string) {
   const native16 = /<symbol id="small-16" viewBox="0 0 16 12">([\s\S]*?)<\/symbol>/.exec(
     smallSource,
   )?.[1];
-  const root24 = smallSource.replace(/<defs><symbol[\s\S]*<\/symbol><\/defs>/, "");
   if (!native16) throw new Error("orbit-mascot-small.svg must carry the symbol small-16");
-  return [
-    { size: 16, width: 16, height: 12, markup: native16 },
-    { size: 24, width: 24, height: 18, markup: root24 },
-  ].map(({ size, width, height, markup }) => {
-    const [ringBack, planet, ringFront] = pathData(markup, 'fill="currentColor"');
-    const eyes = pathData(markup, 'fill="var(--bg, #09090B)"');
-    const [outline] = pathData(markup, 'fill="var(--orbit-surface');
-    const [moon] = pathData(markup, 'fill="var(--primary');
-    if (!ringBack || !planet || !ringFront || eyes.length !== 2 || !outline || !moon) {
-      throw new Error(`orbit-mascot-small.svg must hold every part of the ${size} face`);
-    }
-    return {
-      size,
-      viewBox: `0 0 ${width} ${height}`,
-      cut: `M0 0H${width}V${height}H0Z${outline}`,
-      ringBack,
-      planet,
-      eyes,
-      ringFront,
-      moon,
-    };
-  });
+  return [{ size: 16, width: 16, height: 12, markup: native16 }].map(
+    ({ size, width, height, markup }) => {
+      const [ringBack, planet, ringFront] = pathData(markup, 'fill="currentColor"');
+      const eyes = pathData(markup, 'fill="var(--bg, #09090B)"');
+      const [outline] = pathData(markup, 'fill="var(--orbit-surface');
+      const [moon] = pathData(markup, 'fill="var(--primary');
+      if (!ringBack || !planet || !ringFront || eyes.length !== 2 || !outline || !moon) {
+        throw new Error(`orbit-mascot-small.svg must hold every part of the ${size} face`);
+      }
+      return {
+        size,
+        viewBox: `0 0 ${width} ${height}`,
+        cut: `M0 0H${width}V${height}H0Z${outline}`,
+        ringBack,
+        planet,
+        eyes,
+        ringFront,
+        moon,
+      };
+    },
+  );
 }
