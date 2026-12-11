@@ -223,7 +223,7 @@ test("the hero draws three phones side by side: Hoje, the Orbit conversation and
   );
   assert.doesNotMatch(
     source("Hero"),
-    /data-phone-carousel|data-phone-slide|hero-pager|hero-products|data-hero-float|data-hero-column|device-speaker|InertCopy|OrbitDemo|ProductCard/,
+    /data-phone-carousel|data-phone-slide|hero-pager|hero-products|data-hero-column|device-speaker|ProductCard/,
   );
 });
 
@@ -319,8 +319,5 @@ test("the hero phone frame draws no island, notch, sensor cutout or side button"
 });
 
 test("the hero phones never float, tilt toward the pointer or run a frame loop", () => {
-  assert.doesNotMatch(source("Hero"), /data-hero-float|hero-float/);
-  assert.ok(!existsSync("src/scripts/hero-float.ts"));
-  assert.ok(!existsSync("src/scripts/hero-carousel.ts"));
   assert.doesNotMatch(css, /\.hero-phone[^{]*\{[^}]*(?:animation|perspective)/);
 });

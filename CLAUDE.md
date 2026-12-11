@@ -8,7 +8,8 @@ Landing page for Orbit, an AI that tracks habits. Orbit is the app, its AI and i
 - Never invent a colour, a font or a radius. The page body is dark. Only the three hero phone screens use the light tokens, in the `.phone-light` scope of `src/styles/global.css`. Write no em dash in copy.
 - The landing copies the structure, motion and copy discipline of Pierre's long-scroll page (lp.pierre.finance/lp/converse) in Orbit's design: a centred hero with three phones side by side below it. Never a split hero (text on one side, a visual on the other).
 - The hero shows three static HTML phones: Hoje on the left, the Orbit conversation in the centre, and Calendário on the right. The centre phone stands upright in front. The side phones tilt away and sit behind it.
-- A hero phone has a generic frame. Draw no island, notch, sensor cutout or side button. A hero phone has no focus stop, no carousel, no pager and no moving card. The interactive demo and the Your week card live in the features section.
+- A hero phone has a generic frame. Draw no island, notch, sensor cutout or side button. A hero phone has no focus stop, no carousel, no pager and no moving card. The Your week card lives in the features section.
+- `src/styles/global.css` holds the Tailwind import, the tokens, the `.phone-light` scope and the base type and focus rules. `src/styles/landing.css` holds the layout and component rules of the page. `src/layouts/Layout.astro` loads both.
 - Use no raw slate value, no `transition-all` and no `h-screen` (use `min-h-dvh`).
 - Each interactive element has one role, and the role sets its hover, press, focus ring and transition tier:
   - Control (button, chip, pill): fill colour on `--duration-hover-control`. Neutral fills use `--color-bg-hover`. Primary fills use `--color-primary-hover` and `--color-primary-pressed`.

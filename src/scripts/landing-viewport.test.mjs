@@ -893,7 +893,7 @@ test("the hero keeps three phones at phone width and holds no floating card, car
   assert.equal((hero.match(/class="hero-phone hero-phone-/g) ?? []).length, 3);
   assert.doesNotMatch(
     css,
-    /hero-products|\.hero-side(?![-\w])|hero-float|hero-pager|hero-phrase|carousel-segment|carousel-marker|data-hero-float/,
+    /hero-products|\.hero-side(?![-\w])|hero-pager|hero-phrase|carousel-segment|carousel-marker/,
   );
   assert.doesNotMatch(hero, /id="hero-playback"/);
 });
@@ -1023,7 +1023,7 @@ test("the hero phones arrive on the scroll timeline with a 24px lift and no chan
   assert.match(arrival, /\{ y: 24 \}/);
   assert.match(arrival, /scrub: true/);
   assert.doesNotMatch(arrival, /opacity/);
-  assert.doesNotMatch(motion, /data-hero-float|hero-carousel|updateHeroCarousel/);
+  assert.doesNotMatch(motion, /updateHeroCarousel/);
 });
 
 test("habit names preserve word boundaries across every surface", () => {

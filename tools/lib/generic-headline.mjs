@@ -1,7 +1,7 @@
 export const HEADLINE_KEYS = ["hero.title"];
 export const TITLE_KEYS = ["meta.title"];
 
-export const GENERIC_HEADLINES = [
+const GENERIC_HEADLINES = [
   /\ball[\s-]*in[\s-]*one\b/i,
   /\bone[\s-]stop\b/i,
   /\b(?:complete|full|total|ultimate|smart|powerful)\s+(?:system|solution|platform|tool|app|suite|toolkit)\b/i,
@@ -19,7 +19,7 @@ export const GENERIC_HEADLINES = [
   /\bcrie\s+hábitos\s+melhores\b/i,
 ];
 
-export const MIN_HEADLINE_WORDS = 4;
+const MIN_HEADLINE_WORDS = 4;
 
 export const genericHeadlineFindings = (text) => {
   const findings = [];

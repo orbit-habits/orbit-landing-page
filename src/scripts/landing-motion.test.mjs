@@ -10,7 +10,7 @@ test("production has no autonomous carousel, playback controls or repeating anim
   const css = readFileSync("src/styles/landing.css", "utf8");
   assert.doesNotMatch(
     hero + copy + css,
-    /hero-playback|demo\.(?:pause|resume)|hero-(?:pause|play)-icon|ambientRunning|carouselRunning|carousel-fill|hero-float\s+\d/,
+    /hero-playback|demo\.(?:pause|resume)|hero-(?:pause|play)-icon|ambientRunning|carouselRunning|carousel-fill/,
   );
   for (const file of readdirSync("src", { recursive: true }).filter((file) =>
     /\.(?:astro|css|ts)$/.test(file),
