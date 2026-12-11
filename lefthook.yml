@@ -10,6 +10,6 @@ pre-commit:
       run: node tools/check-dashes.mjs --files {staged_files}
     copy-register:
       glob:
-        - "src/*.{astro,css,ts}"
+        - "src/**/*.{astro,css,ts}"
         - "tools/check-copy.mjs"
       run: node tools/check-copy.mjs --check
