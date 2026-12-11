@@ -5,12 +5,12 @@ import smallSource from "../../public/brand/orbit-mascot-small.svg?raw";
 import { mascotRig, smallFaces } from "../config/orbit-mascot";
 interface Props {
   definitions?: boolean;
-  size?: 16 | 24 | 48 | 96 | 128;
+  size?: 16 | 48 | 96 | 128;
   state?: "parado" | "feliz";
   class?: string;
 }
-const { definitions = false, size = 24, state = "parado", class: className } = Astro.props;
-const small = size === 16 || size === 24;
+const { definitions = false, size = 48, state = "parado", class: className } = Astro.props;
+const small = size === 16;
 const rig = mascotRig(rigSource, happySource);
 const faces = smallFaces(smallSource);
 const moonLayer = (layer: "back" | "front") =>
@@ -53,7 +53,7 @@ const moonLayer = (layer: "back" | "front") =>
     </svg>
   ) : small ? (
     <svg
-      viewBox={size === 16 ? "0 0 16 12" : "0 0 24 18"}
+      viewBox="0 0 16 12"
       width={size}
       height={size * 0.75}
       aria-hidden="true"

@@ -381,14 +381,6 @@
   color: var(--color-bg);
   border: 0;
 }
-.product-icon {
-  display: grid;
-  place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-well);
-}
 .section,
 .final-section {
   padding-block: var(--landing-section-gap) 0;
@@ -1270,25 +1262,6 @@ button.metric-bar-track:focus-visible {
 .habit-check .status-ring {
   margin-inline-start: 0;
 }
-.product-today {
-  inline-size: 296px;
-  max-inline-size: 100%;
-  padding: 16px;
-  border-radius: var(--radius-lg);
-}
-.product-reminder,
-.product-insight {
-  inline-size: 218px;
-  max-inline-size: 100%;
-  min-block-size: 105px;
-  padding: 12px;
-  gap: 8px;
-}
-.product-reminder h3,
-.product-insight p {
-  font-size: var(--fs-base);
-  line-height: var(--lh-body);
-}
 .product-week {
   inline-size: 224px;
   max-inline-size: 100%;
@@ -1807,10 +1780,6 @@ button.metric-bar-track:focus-visible {
 }
 .metric-bar {
   background: var(--color-primary);
-}
-.product-icon {
-  background: var(--color-primary-dim);
-  color: var(--color-primary-soft);
 }
 .example-app :where(button, a) {
   min-block-size: 44px;
