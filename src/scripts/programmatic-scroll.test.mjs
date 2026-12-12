@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
@@ -277,7 +277,6 @@ function page({ reduced = false, hash = "" } = {}) {
     const file = `src/scripts/${name.replace("./", "")}.ts`;
     const exports = {};
     modules.set(name, exports);
-    if (!existsSync(file)) return exports;
     vm.runInContext(`(function (exports, require) {\n${transpile(file)}\n})`, context)(
       exports,
       load,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { parse } from "@astrojs/compiler";
 import { runnerImport } from "vite";
@@ -10,15 +10,12 @@ const componentNames = [
   "Hero",
   "DownloadsPanel",
   "TrustStrip",
-  "Features",
   "FeatureRows",
-  "Security",
   "Pricing",
   "Faq",
   "FinalCta",
   "IosWaitlist",
-  "Footer",
-].filter((name) => existsSync(`src/components/${name}.astro`));
+];
 const components = new Map(
   await Promise.all(
     componentNames.map(async (name) => [

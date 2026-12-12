@@ -49,7 +49,7 @@ const translationEntries = (source) => {
     /(?:^|[,{]\s*)(?:"([^"]+)"|'([^']+)'|([\w$]+))\s*:\s*("((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/gm;
   for (const match of source.matchAll(pattern)) {
     const key = match[1] ?? match[2] ?? match[3];
-    const raw = match[5] ?? match[6] ?? "";
+    const raw = match[5] ?? match[6];
     const value = raw.replace(/\\(.)/g, (_sequence, escaped) => STRING_ESCAPES[escaped] ?? escaped);
     entries.push([key, value]);
   }
@@ -110,7 +110,7 @@ const brandColorFindings = () => {
   const tokenAbsolute = join(REPO_ROOT, TOKEN_FILE);
   const tokens = readFileSync(tokenAbsolute, "utf8");
   const bannedHex = new Set(
-    [...tokens.matchAll(/--(?:color-)?primary(?:-pressed)?:\s*(#[0-9a-fA-F]{6})/g)].map((m) =>
+    [...tokens.matchAll(/--color-primary(?:-pressed)?:\s*(#[0-9a-fA-F]{6})/g)].map((m) =>
       m[1].toLowerCase(),
     ),
   );
@@ -119,7 +119,6 @@ const brandColorFindings = () => {
       m[1].replace(/\s+/g, ""),
     ),
   );
-  if (bannedHex.size === 0 && bannedRgb.size === 0) return [];
 
   const files = execFileSync("git", ["ls-files"], {
     cwd: REPO_ROOT,
@@ -128,7 +127,6 @@ const brandColorFindings = () => {
   })
     .split("\n")
     .filter(Boolean)
-    .map((file) => file.replace(/\\/g, "/"))
     .filter(
       (file) =>
         BRAND_COLOR_GLOBS.some((g) => g.test(file)) &&
