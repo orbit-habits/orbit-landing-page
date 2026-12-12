@@ -39,7 +39,9 @@ function readConsentChoice(): ConsentChoice | null {
 function storeConsentChoice(choice: ConsentChoice) {
   try {
     localStorage.setItem(CONSENT_STORAGE_KEY, choice);
-  } catch {}
+  } catch {
+    // WHY: the browser refused storage, so the banner returns on the next visit https://developer.mozilla.org/en-US/docs/Web/API/Storage/setItem#exceptions
+  }
 }
 
 function showBanner() {
