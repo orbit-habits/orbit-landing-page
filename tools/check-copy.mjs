@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read translation values because keys are identifiers, not shipped copy.
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,6 @@ const translationEntries = (source) => {
 
 const localeFindings = (file) => {
   const absolute = join(REPO_ROOT, file);
-  if (!existsSync(absolute)) return [];
   const findings = [];
   for (const [key, value] of translationEntries(readFileSync(absolute, "utf8"))) {
     const prose = proseOf(value);
@@ -109,7 +108,6 @@ const localeFindings = (file) => {
 
 const brandColorFindings = () => {
   const tokenAbsolute = join(REPO_ROOT, TOKEN_FILE);
-  if (!existsSync(tokenAbsolute)) return [];
   const tokens = readFileSync(tokenAbsolute, "utf8");
   const bannedHex = new Set(
     [...tokens.matchAll(/--(?:color-)?primary(?:-pressed)?:\s*(#[0-9a-fA-F]{6})/g)].map((m) =>
@@ -148,7 +146,7 @@ const brandColorFindings = () => {
           file,
           key: hex,
           kind: "brand-color",
-          detail: `${hex} -> use the --primary token`,
+          detail: `${hex} -> use the --color-primary token`,
         });
     }
     for (const rgb of bannedRgb) {
