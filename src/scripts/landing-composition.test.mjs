@@ -303,7 +303,7 @@ test("the recommended plan keeps its canonical inset ring and selected tint", ()
 
 test("every section shares one heading scale and at most one supporting paragraph", () => {
   for (const section of sections) {
-    if (["hero", "trust", "footer"].includes(attributes(section)["data-section"])) continue;
+    if (["hero", "trust"].includes(attributes(section)["data-section"])) continue;
     const heading = descendants(section).find((node) =>
       ["section-heading", "feature-intro"].includes(attributes(node).class),
     );
