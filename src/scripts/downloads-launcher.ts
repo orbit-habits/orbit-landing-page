@@ -4,7 +4,10 @@ const toggle = document.getElementById("downloads-toggle");
 
 function setOpen(open: boolean) {
   toggle?.setAttribute("aria-expanded", `${open}`);
-  if (open) import("./downloads-panel").catch(() => undefined);
+  if (open)
+    import("./downloads-panel").catch(() => {
+      // WHY: the open toggle already shows the panel in CSS, and only the close handlers are lost https://developer.mozilla.org/en-US/docs/Web/CSS/Next-sibling_combinator
+    });
 }
 
 document.addEventListener("click", (event) => {

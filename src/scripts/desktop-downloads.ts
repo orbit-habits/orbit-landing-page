@@ -62,7 +62,9 @@ function leadVisitorDownloads(root: ParentNode, visitor: VisitorNavigator) {
   visitor.userAgentData
     ?.getHighEntropyValues(["architecture"])
     .then(({ architecture }) => leadDownload(root, system, architecture))
-    .catch(() => undefined);
+    .catch(() => {
+      // WHY: the browser refused the architecture hint, and the page already leads with the download of the system https://developer.mozilla.org/en-US/docs/Web/API/NavigatorUAData/getHighEntropyValues
+    });
 }
 
 leadVisitorDownloads(document, navigator);
