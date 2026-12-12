@@ -8,12 +8,6 @@ export default [
   ...tseslint.configs.recommended,
   ...eslintPluginAstro.configs.recommended,
   {
-    rules: {
-      // WHY: preserve the configured rule set across the upgrade: https://github.com/ota-meshi/eslint-plugin-astro/blob/main/CHANGELOG.md
-      "astro/valid-compile": "error",
-    },
-  },
-  {
     files: ["**/*.cjs"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },

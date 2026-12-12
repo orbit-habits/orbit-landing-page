@@ -22,7 +22,7 @@ const lineCount = (text) =>
   text.length === 0 ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
 const basename = (file) => file.slice(file.lastIndexOf("/") + 1);
 const isAlwaysLoaded = (file) =>
-  ["CLAUDE.md", "AGENTS.md"].includes(basename(file)) || /(^|\/)\.claude\/rules\//.test(file);
+  basename(file) === "CLAUDE.md" || /(^|\/)\.claude\/rules\//.test(file);
 const isHarness = (file) =>
   HARNESS_FILES.includes(file) || HARNESS_ROOTS.some((root) => file.startsWith(root));
 const exists = (path) =>

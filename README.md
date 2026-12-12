@@ -4,7 +4,7 @@ The landing page for **Orbit**, an AI that tracks habits. Orbit is the app, its 
 
 **Live:** [useorbit.org](https://useorbit.org) | **App:** [app.useorbit.org](https://app.useorbit.org) | **API:** [api.useorbit.org](https://api.useorbit.org)
 
-See `CLAUDE.md` for the design rules and the code standards.
+See `CLAUDE.md` for the design rules and `CODING_STANDARDS.md` for the code standards.
 
 ## Run the site
 
@@ -48,14 +48,14 @@ Render reads a `NODE_VERSION` variable before `.node-version`. Do not set `NODE_
 
 Build-time variables on the Render static site:
 
-| Variable                     | Purpose                                                                                                                       |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`             | Waitlist API endpoint; defaults to `https://api.useorbit.org`                                                                 |
-| `PUBLIC_ANDROID_INSTALL_URL` | Android install links and generated QR; defaults to the production Play listing                                               |
-| `PUBLIC_APP_URL`             | HTTPS app-entry links; defaults to `https://app.useorbit.org`                                                                 |
-| `PUBLIC_IOS_APP_STORE_URL`   | Shows the App Store badge, links and `/llms.txt` entry, and hides the iPhone waitlist; unset shows the waitlist with no badge |
-| `PUBLIC_POSTHOG_KEY`         | Enables consent-gated PostHog analytics through `/relay/`                                                                     |
-| `PUBLIC_TURNSTILE_SITE_KEY`  | Enables the waitlist Turnstile widget                                                                                         |
+| Variable                     | Purpose                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`             | Waitlist API endpoint; defaults to `https://api.useorbit.org`                                                                   |
+| `PUBLIC_ANDROID_INSTALL_URL` | Android install links and generated QR; defaults to the production Play listing                                                 |
+| `PUBLIC_APP_URL`             | HTTPS app-entry links; defaults to `https://app.useorbit.org`                                                                   |
+| `PUBLIC_IOS_APP_STORE_URL`   | Shows the App Store badge, links and `/llms.txt` entry, and hides the iPhone waitlist; unset shows the waitlist with no badge   |
+| `PUBLIC_POSTHOG_KEY`         | Enables consent-gated PostHog analytics through `/relay/`                                                                       |
+| `PUBLIC_TURNSTILE_SITE_KEY`  | Required for a build: 1 to 32 characters, checked by `src/config/validate-turnstile.mjs`; renders the waitlist Turnstile widget |
 
 `RENDER_API_KEY` is a secret of the `production` and `staging` GitHub environments. Keep it out of the repository secrets. Both environments permit deployments only from `main`. The repository variables `RENDER_LANDING_SERVICE_ID` and `RENDER_LANDING_STAGING_SERVICE_ID` hold the two Render service IDs.
 
@@ -78,10 +78,10 @@ A link opts in to app entry with the `data-app-entry` attribute. Every opted-in 
 
 ## Related repositories
 
-| Repo                                                               | Description                                                                        |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| [orbit-ui-mobile](https://github.com/thomasluizon/orbit-ui-mobile) | Turborepo: Next.js web app + Expo Android app (owns `DESIGN.md`, the design canon) |
-| [orbit-api](https://github.com/thomasluizon/orbit-api)             | .NET REST API backend                                                              |
+| Repo                                                               | Description                                                                                              |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| [orbit-ui-mobile](https://github.com/thomasluizon/orbit-ui-mobile) | Turborepo: Next.js web app, Expo mobile app and Tauri desktop shell (owns `DESIGN.md`, the design canon) |
+| [orbit-api](https://github.com/thomasluizon/orbit-api)             | .NET REST API backend                                                                                    |
 
 ## License
 

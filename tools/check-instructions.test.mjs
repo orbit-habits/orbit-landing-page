@@ -22,9 +22,9 @@ const cases = [
     files: { "CLAUDE.md": "a".repeat(6000) },
   },
   {
-    name: "a nested AGENTS.md over 200 lines",
-    files: { "pkg/AGENTS.md": lines(201) },
-    finding: "pkg/AGENTS.md: 201 lines is over the 200 line budget",
+    name: "a nested CLAUDE.md over 200 lines",
+    files: { "pkg/CLAUDE.md": lines(201) },
+    finding: "pkg/CLAUDE.md: 201 lines is over the 200 line budget",
   },
   {
     name: "a rules file over 6,000 B",

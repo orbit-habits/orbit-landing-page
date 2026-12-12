@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-export function dashFindings(text, { allowNumericRanges = true } = {}) {
+function dashFindings(text, { allowNumericRanges = true } = {}) {
   const allowedEnDash = new Set();
   if (allowNumericRanges) {
     for (const match of text.matchAll(/\d\s?\u2013\s?\d/g)) {

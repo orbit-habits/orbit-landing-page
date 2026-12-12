@@ -10,7 +10,7 @@ const scannedExtensions = new Set([".mjs", ".cjs", ".js", ".ts", ".astro"]);
 const wideAtom = /(?:\\s|\\S|\.|\[\\s\\S\])[*+]/g;
 const unboundedGroup = /^(?:[*+]|\{\d+,\d*\})/;
 
-export function groupsOf(line) {
+function groupsOf(line) {
   const open = [];
   const groups = [];
   let inClass = false;
@@ -32,7 +32,7 @@ export function groupsOf(line) {
   return groups;
 }
 
-export function findBacktrackingGroups(text) {
+function findBacktrackingGroups(text) {
   const found = [];
   text.split("\n").forEach((line, index) => {
     for (const { body, after } of groupsOf(line)) {
