@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { parse } from "@astrojs/compiler";
 import { runnerImport } from "vite";
@@ -10,15 +10,12 @@ const componentNames = [
   "Hero",
   "DownloadsPanel",
   "TrustStrip",
-  "Features",
   "FeatureRows",
-  "Security",
   "Pricing",
   "Faq",
   "FinalCta",
   "IosWaitlist",
-  "Footer",
-].filter((name) => existsSync(`src/components/${name}.astro`));
+];
 const components = new Map(
   await Promise.all(
     componentNames.map(async (name) => [
@@ -306,7 +303,7 @@ test("the recommended plan keeps its canonical inset ring and selected tint", ()
 
 test("every section shares one heading scale and at most one supporting paragraph", () => {
   for (const section of sections) {
-    if (["hero", "trust", "footer"].includes(attributes(section)["data-section"])) continue;
+    if (["hero", "trust"].includes(attributes(section)["data-section"])) continue;
     const heading = descendants(section).find((node) =>
       ["section-heading", "feature-intro"].includes(attributes(node).class),
     );

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
@@ -393,8 +393,7 @@ test("the hero binds the download target with its own first-viewport script, not
 const demoViewModules = ["demo-views", "calendar", "calendar-view", "week"];
 
 function moduleFile(from, specifier) {
-  const path = join(dirname(from), specifier);
-  return [`${path}.ts`, path].find((candidate) => existsSync(candidate));
+  return `${join(dirname(from), specifier)}.ts`;
 }
 
 function importsOf(file, code, { dynamic }) {
@@ -418,8 +417,7 @@ function importsOf(file, code, { dynamic }) {
   visit(ts.createSourceFile(file, code, ts.ScriptTarget.ES2022));
   return specifiers
     .filter((specifier) => specifier.startsWith("."))
-    .map((specifier) => moduleFile(file, specifier))
-    .filter(Boolean);
+    .map((specifier) => moduleFile(file, specifier));
 }
 
 function startupModules() {

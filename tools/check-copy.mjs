@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read translation values because keys are identifiers, not shipped copy.
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,7 +49,7 @@ const translationEntries = (source) => {
     /(?:^|[,{]\s*)(?:"([^"]+)"|'([^']+)'|([\w$]+))\s*:\s*("((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/gm;
   for (const match of source.matchAll(pattern)) {
     const key = match[1] ?? match[2] ?? match[3];
-    const raw = match[5] ?? match[6] ?? "";
+    const raw = match[5] ?? match[6];
     const value = raw.replace(/\\(.)/g, (_sequence, escaped) => STRING_ESCAPES[escaped] ?? escaped);
     entries.push([key, value]);
   }
@@ -58,7 +58,6 @@ const translationEntries = (source) => {
 
 const localeFindings = (file) => {
   const absolute = join(REPO_ROOT, file);
-  if (!existsSync(absolute)) return [];
   const findings = [];
   for (const [key, value] of translationEntries(readFileSync(absolute, "utf8"))) {
     const prose = proseOf(value);
@@ -109,10 +108,9 @@ const localeFindings = (file) => {
 
 const brandColorFindings = () => {
   const tokenAbsolute = join(REPO_ROOT, TOKEN_FILE);
-  if (!existsSync(tokenAbsolute)) return [];
   const tokens = readFileSync(tokenAbsolute, "utf8");
   const bannedHex = new Set(
-    [...tokens.matchAll(/--(?:color-)?primary(?:-pressed)?:\s*(#[0-9a-fA-F]{6})/g)].map((m) =>
+    [...tokens.matchAll(/--color-primary(?:-pressed)?:\s*(#[0-9a-fA-F]{6})/g)].map((m) =>
       m[1].toLowerCase(),
     ),
   );
@@ -121,7 +119,6 @@ const brandColorFindings = () => {
       m[1].replace(/\s+/g, ""),
     ),
   );
-  if (bannedHex.size === 0 && bannedRgb.size === 0) return [];
 
   const files = execFileSync("git", ["ls-files"], {
     cwd: REPO_ROOT,
@@ -130,7 +127,6 @@ const brandColorFindings = () => {
   })
     .split("\n")
     .filter(Boolean)
-    .map((file) => file.replace(/\\/g, "/"))
     .filter(
       (file) =>
         BRAND_COLOR_GLOBS.some((g) => g.test(file)) &&
@@ -148,7 +144,7 @@ const brandColorFindings = () => {
           file,
           key: hex,
           kind: "brand-color",
-          detail: `${hex} -> use the --primary token`,
+          detail: `${hex} -> use the --color-primary token`,
         });
     }
     for (const rgb of bannedRgb) {
