@@ -30,7 +30,7 @@ jobs:
       # The pinned action freezes the commit SHA and the exact pullfrog npm release
       # of that SHA. A new npm publish does not run until the SHA moves.
       - name: Run agent
-        uses: pullfrog/pullfrog/pinned@092750b028c2638d9fd92805fcd5d4b37f92fe4a # release 0.1.178
+        uses: pullfrog/pullfrog/pinned@9d852ec0324b229b60a0039648a135a7f2c81f74 # release 0.1.182
         with:
           prompt: ${{ inputs.prompt }}
           model: anthropic/claude-opus-5-5
