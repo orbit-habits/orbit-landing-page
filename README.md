@@ -4,7 +4,7 @@ The landing page for **Orbit**, an AI that tracks habits. Orbit is the app, its 
 
 **Live:** [useorbit.org](https://useorbit.org) | **App:** [app.useorbit.org](https://app.useorbit.org) | **API:** [api.useorbit.org](https://api.useorbit.org)
 
-See `CLAUDE.md` for the design rules and `CODING_STANDARDS.md` for the code standards.
+See `AGENTS.md` for the design rules and the code rules.
 
 ## Run the site
 
