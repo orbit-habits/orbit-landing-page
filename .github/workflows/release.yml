@@ -1,4 +1,5 @@
 name: Release landing
+run-name: Release landing ${{ inputs.environment }}${{ inputs.sha && format(' at {0}', inputs.sha) || '' }}
 
 on:
   workflow_dispatch:
