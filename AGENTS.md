@@ -34,4 +34,4 @@ The CI gates are `format:check`, `check`, `lint`, `test` and `build`. CI is `.gi
 ## Git workflow
 
 - Branches: `feature/`, `fix/` and `chore/`. Squash merge only. Never reuse a merged branch.
-- End a pull request body with `Tracks thomasluizon/orbit-tickets#<n>`.
+- End a pull request body with `Tracks orbit-habits/orbit-tickets#<n>`.
