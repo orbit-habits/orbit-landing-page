@@ -21,6 +21,9 @@ export function register(more: Record<Language, Partial<Record<TextKey, string>>
 
 if (!import.meta.env.PUBLIC_IOS_APP_STORE_URL) register(waitlistTranslations);
 
+/** True when the page has this text now. The texts of one page arrive after the texts of every page. */
+export const has = (key: TextKey) => texts[page.lang][key] !== undefined;
+
 /** The language that the page speaks now. The build speaks English. */
 export const page: { lang: Language } = { lang: "en" };
 

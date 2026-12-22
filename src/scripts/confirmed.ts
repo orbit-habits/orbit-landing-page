@@ -1,4 +1,4 @@
 import { confirmedTranslations } from "../i18n/confirmed";
-import { register } from "./text";
+import { addTexts } from "./i18n";
 
-register(confirmedTranslations);
+addTexts(confirmedTranslations);

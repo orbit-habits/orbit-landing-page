@@ -208,9 +208,6 @@ function createHarness(
       else appendedScripts.at(-1).fire("load");
       await flush();
     },
-    get loadGlobal() {
-      return globals.window.onWaitlistTurnstileLoad;
-    },
     toggleLanguage: () => windowListeners.get("toggle:click")(),
     resize(value, event = "resize") {
       width = value;

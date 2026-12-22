@@ -149,10 +149,10 @@ function loadTurnstile(allowRetry: boolean): Promise<Turnstile> {
       clearTimeout(timeout);
       script.removeEventListener("load", onScriptLoad);
       script.removeEventListener("error", onError);
-      if (window.onWaitlistTurnstileLoad === onLoad) delete window.onWaitlistTurnstileLoad;
     };
     const fail = () => {
       cleanup();
+      if (window.onWaitlistTurnstileLoad === onLoad) delete window.onWaitlistTurnstileLoad;
       script.remove();
       nextScriptAttemptAt = Date.now() + SCRIPT_RETRY_BASE_MS * 2 ** (scriptAttempts - 1);
       reject(new Error("Turnstile failed to initialize"));
