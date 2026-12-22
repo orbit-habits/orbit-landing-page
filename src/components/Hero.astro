@@ -17,21 +17,8 @@ const downloadLabels = [
   { system: "android", mark: undefined, name: "footer.android" },
   { system: "iphone", mark: "apple", name: appStoreUrl ? "download.appStore" : "hero.ios" },
 ] as const;
-
-const shapes = Object.values(
-  import.meta.glob<string>("../scene/things/*.bin", {
-    eager: true,
-    query: "?url",
-    import: "default",
-  }),
-);
 ---
 
-{
-  shapes.map((href) => (
-    <link rel="preload" as="fetch" href={href} crossorigin="anonymous" fetchpriority="low" />
-  ))
-}
 <section id="hero" class="shot dark hero">
   <div class="first">
     <Scene id="c-hero" eager role="img" {...label("hero.scene")} />
