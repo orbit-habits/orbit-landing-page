@@ -80,7 +80,7 @@ test("the Apple icon is the mascot at rest with both eyes, as the app icon draws
 });
 
 for (const { path, row, from, to } of [
-  { path: "public/og-image.png", row: 554, from: 840, to: 960 },
+  { path: "public/og-image.png", row: 540, from: 1690, to: 2000 },
 ]) {
   test(`${path} draws the mascot face with both eyes`, async () => {
     const { data, info } = await sharp(path)
