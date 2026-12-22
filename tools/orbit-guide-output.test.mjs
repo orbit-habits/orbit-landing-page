@@ -43,8 +43,8 @@ for (const file of pages) {
   test(`${file}: every canvas is hidden from assistive technology or has a name, in both languages`, () => {
     for (const language of ["en", "pt-BR"]) {
       const page = open(file, { cookie: `orbit_lang=${language}` });
-      page.load("src/scripts/confirmed.ts");
       page.load("src/scripts/i18n.ts");
+      page.load("src/scripts/confirmed.ts");
       const canvases = page.all("canvas");
       assert.ok(canvases.length > 0);
       for (const canvas of canvases) {

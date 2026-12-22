@@ -4,7 +4,10 @@ import Title from "../components/Title.astro";
 import { appStoreUrl } from "../config/app-store";
 import { appUrl } from "../config/links";
 import Layout from "../layouts/Layout.astro";
-import "../scripts/confirmed";
+import { confirmedTranslations } from "../i18n/confirmed";
+import { register } from "../scripts/text";
+
+register(confirmedTranslations);
 ---
 
 <Layout titleKey="meta.confirmed">
@@ -43,8 +46,8 @@ import "../scripts/confirmed";
 </Layout>
 
 <script>
-  import "../scripts/confirmed";
   import "../scripts/i18n";
+  import "../scripts/confirmed";
   import "../scripts/header";
   import "../scripts/scenes";
 

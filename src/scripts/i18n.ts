@@ -1,6 +1,6 @@
 import { offersFor } from "../config/pricing";
 import { LANGUAGES, type Language } from "../i18n/translations";
-import { page, say, titleMarkup, type TextKey } from "./text";
+import { has, page, register, say, titleMarkup, type TextKey } from "./text";
 
 const COOKIE_KEY = "orbit_lang";
 
@@ -19,9 +19,10 @@ function remember(lang: Language) {
 }
 
 const each = (attribute: string, change: (element: HTMLElement, key: TextKey) => void) =>
-  document
-    .querySelectorAll<HTMLElement>(`[${attribute}]`)
-    .forEach((element) => change(element, element.getAttribute(attribute) as TextKey));
+  document.querySelectorAll<HTMLElement>(`[${attribute}]`).forEach((element) => {
+    const key = element.getAttribute(attribute) as TextKey;
+    if (has(key)) change(element, key);
+  });
 
 function translateStructuredData() {
   const script = document.querySelector('script[type="application/ld+json"]');
@@ -51,6 +52,12 @@ function speak(lang: Language) {
 const first = getLang();
 remember(first);
 if (document.documentElement.lang !== first) speak(first);
+
+/** Adds the texts of one page, and speaks them when the page does not speak the language of the build. */
+export function addTexts(more: Parameters<typeof register>[0]) {
+  register(more);
+  if (document.documentElement.lang !== "en") speak(page.lang);
+}
 
 document.getElementById("lang")?.addEventListener("click", () => {
   speak(page.lang === "en" ? "pt-BR" : "en");

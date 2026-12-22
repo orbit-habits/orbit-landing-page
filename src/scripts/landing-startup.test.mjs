@@ -71,11 +71,12 @@ test("each page binds its own first controls, and only the home page binds the c
     ).flatMap(({ body }) => importsOf(body));
   const shared = ["i18n", "header", "scenes"];
   assert.deepEqual(scripts("src/pages/404.astro"), shared);
-  assert.deepEqual(
-    scripts("src/pages/waitlist-confirmed.astro"),
-    ["confirmed", ...shared],
-    "the texts of the page are there before the language starts",
-  );
+  assert.deepEqual(scripts("src/pages/waitlist-confirmed.astro"), [
+    "i18n",
+    "confirmed",
+    "header",
+    "scenes",
+  ]);
   assert.deepEqual(importsOf(readFileSync("src/scripts/page.ts", "utf8")), [
     "i18n",
     "cards",

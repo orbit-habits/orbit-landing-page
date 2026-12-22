@@ -34,8 +34,8 @@ const analytics = (element) =>
 /** Opens a built page and speaks one language on it, as the visitor of that language sees it. */
 function speak(file, language) {
   const page = openPage(read(file), { cookie: `orbit_lang=${language}` });
-  page.load("src/scripts/confirmed.ts");
   page.load("src/scripts/i18n.ts");
+  if (file === CONFIRMED) page.load("src/scripts/confirmed.ts");
   return page;
 }
 
