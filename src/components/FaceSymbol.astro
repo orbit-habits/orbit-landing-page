@@ -1,0 +1,13 @@
+---
+import source from "../../public/brand/orbit-mascot-small.svg?raw";
+
+const face = /<symbol id="small-16"[\s\S]*?<\/symbol>/.exec(source)?.[0];
+if (!face) throw new Error("orbit-mascot-small.svg must hold the symbol small-16");
+const symbol = face
+  .replace('id="small-16"', 'id="face"')
+  .replaceAll("var(--orbit-surface, var(--bg, #09090B))", "var(--under)")
+  .replaceAll("var(--bg, #09090B)", "var(--under)")
+  .replaceAll("var(--primary, currentColor)", "var(--color-primary)");
+---
+
+<svg width="0" height="0" class="symbols" aria-hidden="true" set:html={symbol} />

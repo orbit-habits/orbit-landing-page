@@ -1,156 +1,111 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import vm from "node:vm";
-import ts from "typescript";
+import { openPage } from "../../tools/lib/mini-dom.mjs";
 
-class FakeElement {
-  constructor(trigger) {
-    this.trigger = trigger;
-  }
-  closest(selector) {
-    return selector === "[data-ios-trigger]" ? this.trigger : null;
-  }
+const HTML = `<main>
+  <a id="menu-entry" href="#ios" data-ios-trigger><span>iPhone waitlist</span></a>
+  <a id="faq-entry" href="#ios" data-ios-trigger>iPhone waitlist</a>
+  <a id="other" href="#faq">Questions</a>
+  <section id="ios"><input id="email" /></section>
+</main>`;
+
+function open(hash = "") {
+  const page = openPage(HTML, { hash });
+  const focused = [];
+  const email = page.byId("email");
+  const focus = email.focus.bind(email);
+  email.focus = (options) => {
+    focused.push({ ...options });
+    focus();
+  };
+  page.load("src/scripts/waitlist-section.ts");
+  return { ...page, email, focused, section: page.byId("ios") };
 }
 
-function harness(hash = "", reduced = false) {
-  const listeners = new Map(),
-    entries = [];
-  const section = {
-      scrollIntoView(options) {
-        entries.push(options);
-      },
-    },
-    email = {
-      focused: { preventScroll: false },
-      focus(options) {
-        this.focused = options;
-      },
-    };
-  const triggers = [{}, {}];
-  const documentListeners = new Map();
-  const dispatch = (event) => documentListeners.get("click")?.(event);
-  const click = (target) => {
-    const event = {
-      prevented: false,
-      target: new FakeElement(target),
-      preventDefault() {
-        this.prevented = true;
-      },
-    };
-    dispatch(event);
-    return event;
+test("the ios fragment scrolls to the dedicated section and focuses its real email field", () => {
+  const h = open("#ios");
+  assert.deepEqual(h.document.scrolled, [[h.section]]);
+  assert.deepEqual(h.focused, [{ preventScroll: true }]);
+  assert.equal(h.document.activeElement, h.email);
+});
+
+test("the scroll takes its speed from the stylesheet, and less motion makes it instant", () => {
+  const css = readFileSync("src/styles/global.css", "utf8");
+  const page = readFileSync("src/styles/page.css", "utf8");
+  assert.match(css, /html\s*\{[^}]*scroll-behavior:\s*smooth;/);
+  assert.match(
+    page,
+    /@media \(prefers-reduced-motion: reduce\) \{\s*html \{\s*scroll-behavior: auto;/,
+  );
+});
+
+test("the entries of the downloads and the FAQ repeat the same fragment behavior and history stays usable", () => {
+  const h = open();
+  assert.equal(h.document.scrolled.length, 0);
+  for (const id of ["menu-entry", "faq-entry"])
+    assert.ok(h.byId(id).click().defaultPrevented, `${id} keeps the page`);
+  assert.equal(h.window.location.hash, "#ios");
+  assert.equal(h.document.scrolled.length, 2);
+  h.window.location.hash = "";
+  h.window.dispatchEvent({ type: "popstate" });
+  assert.equal(h.document.scrolled.length, 2);
+  h.window.location.hash = "#ios";
+  h.window.dispatchEvent({ type: "hashchange" });
+  assert.equal(h.document.scrolled.length, 3);
+});
+
+test("a repeat press on an entry adds no second step to the history and still focuses the field", () => {
+  const h = open();
+  const steps = [];
+  h.window.history.pushState = (_state, _title, url) => {
+    steps.push(url);
+    h.window.location.hash = url;
   };
-  const location = { hash };
-  const transpile = (file) =>
-    ts.transpileModule(readFileSync(file, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    }).outputText;
-  const sandbox = {
-    exports: {},
-    Element: FakeElement,
-    document: {
-      getElementById: (id) => (id === "ios" ? section : email),
-      addEventListener: (name, fn) => documentListeners.set(name, fn),
-    },
-    window: {
-      location,
-      matchMedia: () => ({ matches: reduced }),
-      history: {
-        pushState(_state, _title, value) {
-          location.hash = value;
-        },
-      },
-      addEventListener: (name, fn) => listeners.set(name, fn),
-      setTimeout: () => 0,
-      clearTimeout() {},
-    },
-  };
-  const scroll = {};
-  vm.runInNewContext(
-    `(function (exports) {${transpile("src/scripts/programmatic-scroll.ts")}})`,
-    sandbox,
-  )(scroll);
-  const loads = [];
-  sandbox.require = (path) => {
-    loads.push(path);
-    return scroll;
-  };
-  vm.runInNewContext(transpile("src/scripts/waitlist-section.ts"), sandbox);
-  return { entries, email, triggers, listeners, location, click, dispatch, loads };
-}
-const settled = () => new Promise((resolve) => setImmediate(resolve));
-test("the ios fragment scrolls to the dedicated section and focuses its real email field", async () => {
-  for (const reduced of [false, true]) {
-    const h = harness("#ios", reduced);
-    await settled();
-    assert.equal(h.entries.length, 1);
-    assert.equal(h.entries[0].behavior, reduced ? "instant" : "smooth");
-    assert.equal(h.email.focused.preventScroll, true);
-  }
+  h.byId("menu-entry").click();
+  h.byId("menu-entry").click();
+  assert.deepEqual(steps, ["#ios"]);
+  assert.equal(h.focused.length, 2);
 });
-test("footer and FAQ entries repeat the same fragment behavior and history stays usable", async () => {
-  const h = harness();
-  assert.equal(h.entries.length, 0);
-  for (const trigger of h.triggers) assert.ok(h.click(trigger).prevented);
-  await settled();
-  assert.equal(h.location.hash, "#ios");
-  assert.equal(h.entries.length, 2);
-  h.location.hash = "";
-  h.listeners.get("popstate")();
-  await settled();
-  assert.equal(h.entries.length, 2);
-  h.location.hash = "#ios";
-  h.listeners.get("hashchange")();
-  await settled();
-  assert.equal(h.entries.length, 3);
+
+test("an entry that comes after the script, or a press on its icon, still focuses the field", () => {
+  const h = open("#ios");
+  const other = h.byId("other");
+  other.setAttribute("data-ios-trigger", "");
+  assert.ok(other.click().defaultPrevented);
+  assert.ok(h.one("#menu-entry span").click().defaultPrevented);
+  assert.equal(h.document.scrolled.length, 3);
+  assert.equal(h.document.activeElement, h.email);
 });
-test("a trigger added after the script loaded and a repeat tap on the ios fragment still focus the field", async () => {
-  const h = harness("#ios");
-  await settled();
-  assert.equal(h.entries.length, 1);
-  const late = {};
-  assert.ok(h.click(late).prevented);
-  await settled();
-  assert.equal(h.entries.length, 2);
-  assert.equal(h.email.focused.preventScroll, true);
+
+test("a click outside every waitlist entry is left alone", () => {
+  const h = open();
+  assert.equal(h.byId("other").click().defaultPrevented, false);
+  assert.equal(h.document.scrolled.length, 0);
+  assert.equal(h.window.location.hash, "");
 });
-test("the programmatic scroll loads on the first click on a trigger and not at script start", async () => {
-  const h = harness();
-  assert.deepEqual(h.loads, []);
-  h.click(null);
-  await settled();
-  assert.deepEqual(h.loads, [], "a click outside every trigger loads nothing");
-  h.click({});
-  await settled();
-  assert.equal(h.loads.length, 1);
-  assert.equal(h.entries.length, 1);
-});
-test("a click outside every waitlist trigger is left alone", () => {
-  const h = harness();
-  assert.equal(h.click(null).prevented, false);
-  assert.equal(h.entries.length, 0);
-  assert.equal(h.location.hash, "");
-});
+
 test("a click whose target is not an Element is left alone", () => {
-  const h = harness();
-  const event = {
-    prevented: false,
-    target: { closest: () => ({}) },
-    preventDefault() {
-      this.prevented = true;
-    },
-  };
-  h.dispatch(event);
-  assert.equal(event.prevented, false);
-  assert.equal(h.entries.length, 0);
+  const h = open();
+  const event = { type: "click", target: { closest: () => ({}) }, preventDefault: assert.fail };
+  h.document.dispatchEvent(event);
+  assert.equal(h.document.scrolled.length, 0);
 });
-test("the section precedes FAQ and owns the existing waitlist and Turnstile controls", () => {
-  const source = readFileSync("src/components/IosWaitlist.astro", "utf8");
+
+test("the section precedes the questions and owns the waitlist and Turnstile controls", () => {
+  const source = readFileSync("src/components/Waitlist.astro", "utf8");
   assert.match(source, /<section\s+id="ios"/);
-  assert.doesNotMatch(source, /<dialog|ios-close/);
-  for (const id of ["form", "email", "submit", "submit-label", "status", "turnstile", "privacy"])
-    assert.ok(source.includes(`id="waitlist-${id}"`));
+  assert.doesNotMatch(source, /<dialog/);
+  for (const id of [
+    "waitlist",
+    "email",
+    "waitlist-send",
+    "waitlist-status",
+    "waitlist-turnstile",
+    "waitlist-privacy",
+  ])
+    assert.ok(source.includes(`id="${id}"`), id);
   const page = readFileSync("src/pages/index.astro", "utf8");
-  assert.ok(page.indexOf("<IosWaitlist />") < page.indexOf("<Faq />"));
+  assert.ok(page.indexOf("<Waitlist />") > 0);
+  assert.ok(page.indexOf("<Waitlist />") < page.indexOf("<Questions />"));
 });

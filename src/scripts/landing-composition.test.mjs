@@ -1,390 +1,135 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { parse } from "@astrojs/compiler";
 import { runnerImport } from "vite";
+import { moduleLoader } from "../../tools/lib/mini-dom.mjs";
+import { stylesheetRules } from "../../tools/lib/stylesheet-rules.mjs";
 
-const attributes = (node) =>
-  Object.fromEntries((node.attributes ?? []).map(({ name, value }) => [name, value]));
-const componentNames = [
-  "Hero",
-  "DownloadsPanel",
-  "TrustStrip",
-  "FeatureRows",
-  "Pricing",
-  "Faq",
-  "FinalCta",
-  "IosWaitlist",
-];
-const components = new Map(
-  await Promise.all(
-    componentNames.map(async (name) => [
-      name,
-      (await parse(readFileSync(`src/components/${name}.astro`, "utf8"))).ast,
-    ]),
-  ),
-);
-const page = (await parse(readFileSync("src/pages/index.astro", "utf8"))).ast;
 const viteOptions = { configFile: false, envPrefix: "PUBLIC_", logLevel: "silent" };
-const { module: copyTables } = await runnerImport("/src/i18n/translations.ts", viteOptions);
-function expand(node) {
-  const source = components.get(node.name);
-  if (source) return expand(source);
-  return [{ ...node, children: (node.children ?? []).flatMap(expand) }];
-}
-function descendants(node) {
-  return [node, ...(node.children ?? []).flatMap(descendants)];
-}
-const nodes = expand(page).flatMap(descendants);
-const sections = nodes.filter((node) => attributes(node)["data-section"]);
+const load = moduleLoader({ Intl });
+const { translations } = load("src/i18n/translations.ts");
+const component = (name) => readFileSync(`src/components/${name}.astro`, "utf8");
+const rules = stylesheetRules(readFileSync("src/styles/page.css", "utf8"));
+const declarations = (selector) =>
+  rules
+    .filter((rule) => rule.selector.split(/,\s*/).includes(selector))
+    .map((rule) => rule.declarations)
+    .join("\n");
 
-test("the owning page follows Pierre's section order with Orbit product compositions", () => {
+test("the home page keeps the order of its sections and of its features", () => {
+  const page = readFileSync("src/pages/index.astro", "utf8");
+  const drawn = [...page.slice(page.indexOf("<Layout")).matchAll(/<([A-Z]\w+) \/>/g)];
   assert.deepEqual(
-    sections
-      .filter((node) => node.name === "section")
-      .map((node) => attributes(node)["data-section"]),
-    ["hero", "trust", "features", "pricing", "ios", "faq", "final"],
-  );
-  assert.equal(nodes.filter((node) => node.name === "h1").length, 1);
-  assert.doesNotMatch(readFileSync("src/pages/index.astro", "utf8"), /Connect/);
-});
-
-test("the feature section starts with the week, then six alternating rows, without a privacy product", () => {
-  const features = sections.find((node) => attributes(node)["data-section"] === "features");
-  assert.ok(features);
-  const featureNodes = descendants(features);
-  const rows = featureNodes.filter((node) => Object.hasOwn(attributes(node), "data-example-row"));
-  assert.deepEqual(
-    rows.map((node) => [attributes(node)["data-example-row"], attributes(node)["data-card-side"]]),
+    drawn.map(([, name]) => name),
     [
-      ["week", "right"],
-      ["calendar", "left"],
-      ["metrics", "right"],
-      ["breakdown", "left"],
-      ["streak", "right"],
-      ["goal", "left"],
-      ["achievements", "right"],
+      ...["FaceSymbol", "Hero", "Trust", "Intro"],
+      ...["Week", "Month", "Metrics", "Breakdown", "Streak", "Goal", "Awards"],
+      ...["Plans", "Waitlist", "Questions", "Final"],
     ],
   );
-  assert.ok(
-    featureNodes.every(
-      (node) => node.name !== "OrbitProduct" || attributes(node).kind !== "privacy",
-    ),
-  );
+  assert.match(page, /\{!appStoreUrl && <Waitlist \/>\}/);
+  const layout = readFileSync("src/layouts/Layout.astro", "utf8");
+  assert.match(layout, /<slot \/><PauseMotion \/><\/main>/, "every page can pause its scenes");
 });
 
-test("each product surface has one primary intent and the viewport controller arbitrates their accent", () => {
-  for (const section of sections) {
-    const actions = descendants(section).filter(
-      (node) => node.name === "PillButton" && (attributes(node).variant ?? "primary") === "primary",
+test("the trust section renders the approved checkable facts in both locales", () => {
+  const trust = component("Trust");
+  const facts = {
+    en: [
+      ["Free plan", "Pro free for 7 days"],
+      ["You approve", "every change first"],
+      ["Android, web and desktop", "iPhone waitlist open"],
+    ],
+    "pt-BR": [
+      ["Plano grátis", "Pro grátis por 7 dias"],
+      ["Você aprova", "cada mudança antes"],
+      ["Android, web e desktop", "Lista de espera do iPhone aberta"],
+    ],
+  };
+  const keys = [
+    ["trust.free.title", "trust.free.caption"],
+    ["trust.approval.title", "trust.approval.caption"],
+    ["hero.platforms", "trust.platforms.caption"],
+  ];
+  for (const key of keys.flat()) assert.ok(trust.includes(`"${key}"`), key);
+  for (const [language, expected] of Object.entries(facts))
+    assert.deepEqual(
+      keys.map((pair) => pair.map((key) => translations[language][key])),
+      expected,
     );
-    assert.ok(actions.length <= (attributes(section)["data-section"] === "hero" ? 2 : 1));
-  }
-});
-
-test("sibling small-pill rows stay within the audited proposal and consent actions", async () => {
-  const rows = [];
-  for (const directory of ["src/components", "src/pages"]) {
-    for (const file of readdirSync(directory).filter((name) => name.endsWith(".astro"))) {
-      const { ast } = await parse(readFileSync(`${directory}/${file}`, "utf8"));
-      for (const node of descendants(ast)) {
-        const pills = (node.children ?? []).filter(
-          (child) => child.name === "PillButton" && (attributes(child).size ?? "sm") === "sm",
-        );
-        if (pills.length < 2) continue;
-        rows.push({
-          file,
-          className: attributes(node).class,
-          labels: pills.map(
-            (pill) =>
-              descendants(pill)
-                .find((child) => attributes(child)["data-i18n"])
-                .attributes.find(({ name }) => name === "data-i18n").value,
-          ),
-        });
-      }
-    }
-  }
-  assert.deepEqual(rows, [
-    {
-      file: "ConsentBanner.astro",
-      className: "flex shrink-0 gap-3",
-      labels: ["consent.decline", "consent.accept"],
-    },
-  ]);
 });
 
 test("pricing actions stay at the bottom independently of list length and hug their labels", () => {
-  const plans = descendants(components.get("Pricing")).filter((node) => node.name === "article");
-  assert.equal(plans.length, 2);
-  for (const plan of plans) {
-    const children = plan.children.filter((node) => node.name);
-    const action = children.at(-1);
-    assert.equal(attributes(action).class, "plan-action");
-    assert.equal(descendants(action).filter((node) => node.name === "PillButton").length, 1);
-  }
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  const card = css.match(/\.plan-card\s*\{([^}]+)\}/)[1];
-  assert.match(card, /display:\s*flex/);
-  assert.match(card, /flex-direction:\s*column/);
-  assert.match(card, /align-items:\s*flex-start/);
-  assert.doesNotMatch(card, /grid-template-rows:/);
-  assert.match(css, /\.plan-action\s*\{[^}]*margin-block-start:\s*auto/);
-  assert.doesNotMatch(css, /\.plan-(?:card|action)[^{]*\{[^}]*inline-size:\s*100%/);
+  for (const [, plan] of component("Plans").matchAll(/<article\b([\s\S]*?)<\/article>/g))
+    assert.match(plan, /<Text\s+as="a"[^>]*class="pill [^>]*\/>\s*$/, "the action ends the plan");
+  assert.match(declarations(".plan"), /display:\s*flex/);
+  assert.match(declarations(".plan"), /flex-direction:\s*column/);
+  assert.match(declarations(".plan .pill"), /margin-top:\s*auto/);
+  assert.match(declarations(".plan .pill"), /align-self:\s*start/);
 });
 
-test("the hero keeps copy and actions above the centered device", () => {
-  const hero = sections[0];
+test("the plans name the recommended one, and the yearly period comes first", () => {
+  const plans = component("Plans");
+  const [free, pro] = plans.split('id="plan-pro"');
+  assert.ok(pro.includes("pricing.recommended"));
+  assert.ok(!free.includes("pricing.recommended"));
   assert.deepEqual(
-    hero.children.filter((node) => node.name === "div").map((node) => attributes(node).class),
-    ["hero-copy", "hero-controls", "hero-pin-range"],
-  );
-  const stage = descendants(hero).find((node) => attributes(node).id === "hero-stage");
-  const phones = descendants(stage).filter((node) => attributes(node).class === "hero-device");
-  assert.equal(phones.length, 3);
-});
-
-test("native FAQ disclosure and the original waitlist entry remain reachable", () => {
-  const faq = components.get("Faq");
-  assert.ok(
-    descendants(faq).some(
-      (node) => node.name === "details" && attributes(node).name === "orbit-questions",
+    [...plans.matchAll(/aria-checked="(\w+)"(?:\s+tabindex="(-?\d)")?\s+data-period="(\w+)"/g)].map(
+      ([, checked, tabindex, period]) => [period, checked, tabindex],
     ),
-  );
-  assert.ok(
-    nodes.some((node) => attributes(node).id === "ios-trigger" && attributes(node).href === "#ios"),
-  );
-});
-
-test("FAQ disclosure updates aria-expanded and controls its own answer without replacing native behavior", () => {
-  const faq = descendants(components.get("Faq"));
-  const summary = faq.find((node) => node.name === "summary");
-  const answer = faq.find((node) => node.name === "p");
-  assert.equal(attributes(summary)["aria-expanded"], "false");
-  assert.equal(attributes(summary)["aria-controls"], attributes(answer).id);
-  const chevron = faq.find((node) => node.name === "ChevronDown");
-  assert.equal(attributes(chevron).size, "16");
-  assert.equal(attributes(chevron)["aria-hidden"], "true");
-  const entry = readFileSync("src/pages/index.astro", "utf8");
-  assert.match(entry, /import\("\.\.\/scripts\/faq"\)/);
-});
-
-test("the header and hero preserve their app-entry intent", async () => {
-  const header = (await parse(readFileSync("src/components/Header.astro", "utf8"))).ast;
-  const action = descendants(header).find((node) => node.name === "PillButton");
-  assert.equal(attributes(action).href, "appUrl");
-  assert.equal(attributes(action).variant, "secondary");
-  assert.equal(attributes(action).analyticsEvent, "header_app_cta_clicked");
-  const heroAction = descendants(sections[0]).find((node) => node.name === "PillButton");
-  assert.equal(attributes(heroAction).href, "appUrl");
-  assert.equal(attributes(heroAction).analyticsEvent, "hero_app_cta_clicked");
-  assert.equal(attributes(heroAction).analyticsSurface, "hero");
-  assert.ok(Object.hasOwn(attributes(heroAction), "appEntry"));
-  assert.ok(!Object.hasOwn(attributes(heroAction), "external"));
-  const hero = descendants(sections[0]);
-  const panel = hero.find((node) => attributes(node).id === "downloads-panel");
-  assert.ok(panel);
-  const insidePanel = new Set(descendants(panel));
-  assert.deepEqual(
-    hero
-      .filter(
-        (node) =>
-          node.name === "a" &&
-          attributes(node).id !== "demo-continue-link" &&
-          !insidePanel.has(node),
-      )
-      .map((node) => attributes(node).href),
-    [],
-  );
-  const toggle = hero.find((node) => attributes(node).id === "downloads-toggle");
-  assert.equal(toggle.name, "button");
-  assert.equal(attributes(toggle).type, "button");
-  assert.equal(attributes(toggle)["aria-expanded"], "false");
-  assert.equal(attributes(toggle)["aria-controls"], "downloads-panel");
-  for (const name of ["Faq", "DownloadsPanel"]) {
-    assert.ok(descendants(components.get(name)).some((node) => attributes(node).href === "#ios"));
-  }
-});
-
-test("the trust strip keeps three compact values and hides captions below 618px", () => {
-  const trust = descendants(components.get("TrustStrip"));
-  assert.equal(trust.filter((node) => node.name === "dt").length, 3);
-  assert.equal(trust.filter((node) => node.name === "dd").length, 3);
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  assert.match(
-    css,
-    /\.trust-content\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);[^}]*gap:\s*12px/,
-  );
-  const compact = css.slice(
-    css.indexOf("@media (width < 38.625rem)"),
-    css.indexOf("@media (width < 30rem)"),
-  );
-  assert.match(compact, /\.trust-fact dd\s*\{[^}]*display:\s*none/);
-  assert.doesNotMatch(compact, /\.trust-content/);
-  const stacked = css.slice(css.indexOf("@media (width < 30rem)"));
-  assert.match(
-    stacked,
-    /\.trust-content\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);[^}]*justify-items:\s*center;[^}]*gap:\s*12px/,
-  );
-  assert.match(
-    css,
-    /@media \(max-width: 39.999rem\)\s*\{\s*\.trust-fact dt\s*\{[^}]*font-size:\s*var\(--fs-sm\)/,
-  );
-  assert.doesNotMatch(css, /@media \(max-width: 24.999rem\)[^{]*\{\s*\.trust-fact dt/);
-});
-
-test("the trust strip renders the approved checkable facts in both locales", () => {
-  const trust = descendants(components.get("TrustStrip"));
-  for (const name of [
-    "trust.free.title",
-    "trust.free.caption",
-    "trust.approval.title",
-    "trust.approval.caption",
-    "trust.platforms.caption",
-  ]) {
-    assert.ok(trust.some((node) => node.name === "Copy" && attributes(node).name === name));
-  }
-  assert.ok(trust.some((node) => attributes(node)["data-i18n"] === "hero.platforms"));
-  for (const [lang, expected] of [
     [
-      "en",
-      [
-        "Free plan",
-        "Pro free for 7 days",
-        "You approve",
-        "every change first",
-        "Android, web and desktop",
-        "iPhone waitlist open",
-      ],
+      ["year", "true", undefined],
+      ["month", "false", "-1"],
     ],
-    [
-      "pt-BR",
-      [
-        "Plano grátis",
-        "Pro grátis por 7 dias",
-        "Você aprova",
-        "cada mudança antes",
-        "Android, web e desktop",
-        "Lista de espera do iPhone aberta",
-      ],
-    ],
-  ]) {
-    const copy = { ...copyTables.translations[lang], ...copyTables.landingCopy[lang] };
-    assert.deepEqual(
-      [
-        "trust.free.title",
-        "trust.free.caption",
-        "trust.approval.title",
-        "trust.approval.caption",
-        "hero.platforms",
-        "trust.platforms.caption",
-      ].map((key) => copy[key]),
-      expected,
-    );
-  }
-});
-
-test("How it works lands on the feature grid below the header", async () => {
-  const header = (await parse(readFileSync("src/components/Header.astro", "utf8"))).ast;
-  assert.ok(descendants(header).some((node) => attributes(node).href === "#features"));
-  assert.equal(attributes(sections[2]).id, "features");
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  assert.match(css, /scroll-margin-block-start:\s*var\(--header-offset\)/);
-  assert.doesNotMatch(css, /scroll-margin-block-start:\s*\d+px/);
-});
-
-test("the recommended plan keeps its canonical inset ring and selected tint", () => {
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  assert.match(
-    css,
-    /\.plan-pro\s*\{[^}]*background:\s*var\(--color-primary-dim\);[^}]*box-shadow:\s*inset 0 0 0 1\.5px var\(--color-primary\)/,
   );
-});
-
-test("every section shares one heading scale and at most one supporting paragraph", () => {
-  for (const section of sections) {
-    if (["hero", "trust"].includes(attributes(section)["data-section"])) continue;
-    const heading = descendants(section).find((node) =>
-      ["section-heading", "feature-intro"].includes(attributes(node).class),
-    );
-    assert.ok(heading);
-    assert.ok(descendants(heading).filter((node) => node.name === "p").length <= 1);
-    assert.equal(
-      descendants(heading).filter((node) => node.name === "h2" || node.name === "SentenceTitle")
-        .length,
-      1,
-    );
-  }
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  assert.match(css, /\.section-title\s*\{[^}]*text-wrap:\s*balance/);
-  assert.match(css, /\.section-description\s*\{[^}]*text-wrap:\s*pretty/);
-  assert.doesNotMatch(css, /\.feature-copy \.section-title/);
+  assert.match(declarations(".switch"), /grid-template-columns:\s*1fr 1fr/);
 });
 
 test("pt-BR copy names the free plan Grátis and never Free", () => {
-  for (const table of [copyTables.translations["pt-BR"], copyTables.landingCopy["pt-BR"]]) {
-    for (const [key, value] of Object.entries(table)) assert.doesNotMatch(value, /\bFree\b/u, key);
-  }
+  assert.equal(translations["pt-BR"]["plan.free"], "Grátis");
+  for (const [key, value] of Object.entries(translations["pt-BR"]))
+    assert.doesNotMatch(value, /\bFree\b/u, key);
 });
 
-test("localized application offers use the same free plan name", async () => {
-  const { module: prices } = await runnerImport("/src/config/pricing.ts", viteOptions);
+test("localized application offers use the same free plan name", () => {
+  const prices = load("src/config/pricing.ts");
   assert.equal(prices.offersFor("en")[0].name, "Orbit Free");
   assert.equal(prices.offersFor("pt-BR")[0].name, "Orbit Grátis");
 });
 
-test("example figures derive from the chart and linked habit fixtures", async () => {
-  const { module: fixture } = await runnerImport("/src/config/product-examples.ts", viteOptions);
-  assert.equal(fixture.exampleWeek.length, 7);
-  assert.equal(Math.round(fixture.exampleWeek.reduce((sum, point) => sum + point, 0) / 7), 78);
-  assert.equal(fixture.exampleWeek.filter((value) => value > 0).length, 6);
-  assert.equal(fixture.exampleGoal.linkedHabitCount, 3);
-  assert.equal(fixture.exampleGoal.progress, 9);
-  assert.equal(fixture.exampleGoal.target, 30);
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  assert.match(css, /\.metric-bar\s*\{[^}]*background:\s*var\(--color-fg-2\)/);
-  assert.match(css, /\.goal-progress-fill\s*\{[^}]*background:\s*var\(--color-primary\)/);
-  assert.doesNotMatch(css, /\.(?:ai-product|product-block|metric-|goal-)[^{]*\{[^}]*scale\(/);
+test("example figures derive from the chart and linked habit fixtures", () => {
+  const { exampleDays, exampleGoal } = load("src/config/product-examples.ts");
+  const percents = exampleDays.map(({ done, total }) => Math.round((done / total) * 100));
+  assert.equal(percents.length, 7);
+  assert.equal(Math.round(percents.reduce((sum, value) => sum + value, 0) / 7), 78);
+  assert.equal(percents.filter((value) => value > 0).length, 6);
+  assert.equal(translations.en["blocks.metrics.days"], "6 of 7");
+  assert.equal(translations["pt-BR"]["blocks.metrics.days"], "6 de 7");
+  assert.deepEqual({ ...exampleGoal }, { target: 30, progress: 9, linkedHabitCount: 3 });
+  const cards = readFileSync("src/styles/cards.css", "utf8");
+  for (const percent of new Set(percents.filter((value) => value > 0)))
+    assert.ok(cards.includes(`.bar[data-percent="${percent}"] i`), `a bar of ${percent}%`);
 });
 
-test("chart targets fill their columns, empty days keep a stub and reduced motion freezes the readout", () => {
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  assert.match(css, /button\.metric-bar-track\s*\{[^}]*min-inline-size:\s*0/);
-  assert.match(css, /\.metric-bar-track\s*\{[^}]*block-size:\s*128px/);
-  assert.match(css, /\.metric-bar\s*\{[^}]*min-block-size:\s*4px/);
-  assert.match(
-    css,
-    /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.metric-readout\s*\{[^}]*transition:\s*left/,
-  );
-});
-
-test("every translation key has a source consumer and retired copy is removed", () => {
+test("every translation key has a source consumer", () => {
   const files = (directory) =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
       const path = `${directory}/${entry.name}`;
       return entry.isDirectory() ? files(path) : [path];
     });
   const source = files("src")
-    .filter((path) => /\.(?:astro|ts)$/.test(path) && !path.endsWith("translations.ts"))
+    .filter((path) => /\.(?:astro|ts|js)$/.test(path) && !path.endsWith("translations.ts"))
     .map((path) => readFileSync(path, "utf8"))
     .join("\n");
-  const patterns = [...source.matchAll(/`([^`]+)`/g)].map(([, value]) => {
-    const segments = value.split(/\$\{[^}]+\}/);
-    return new RegExp(
-      `^${segments.map((segment) => segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\w]+")}$`,
+  const patterns = [...source.matchAll(/`([a-z][\w.]*\.)\$\{[^}]+\}([\w.]*)`/gi)].map(
+    ([, start, end]) => new RegExp(`^${start}\\w+${end}$`.replaceAll(".", "\\.")),
+  );
+  for (const key of Object.keys(translations.en)) {
+    assert.ok(
+      source.includes(`"${key}"`) || patterns.some((pattern) => pattern.test(key)),
+      `unused translation: ${key}`,
     );
-  });
-  for (const table of [copyTables.translations.en, copyTables.landingCopy.en]) {
-    for (const key of Object.keys(table)) {
-      assert.ok(
-        source.includes(key) || patterns.some((pattern) => pattern.test(key)),
-        `unused translation: ${key}`,
-      );
-      assert.doesNotMatch(
-        key,
-        /^features\.(?:remember|act|restart)\.|^security\.|^remember\.|^understand\.|^restart\.|^blocks\.habits\./,
-      );
-    }
   }
 });
 
@@ -394,86 +139,23 @@ test("the Pro price derives from the configured monthly and yearly plan prices",
   assert.match(source, /plan\.yearly \/ 365 \/ 100/);
 });
 
-test("billing options share one row with equal single-line segments and Yearly selected first", () => {
-  const group = descendants(components.get("Pricing")).find(
-    (node) => attributes(node).role === "radiogroup",
-  );
-  const options = descendants(group).filter((node) => attributes(node).role === "radio");
-  assert.deepEqual(
-    options.map((node) => attributes(node)["data-billing-period"]),
-    ["yearly", "monthly"],
-  );
-  assert.deepEqual(
-    options.map((node) => attributes(node)["aria-checked"]),
-    ["true", "false"],
-  );
-  assert.deepEqual(
-    options.map((node) => attributes(node).tabindex),
-    ["0", "-1"],
-  );
-  assert.equal(
-    descendants(options[0]).filter((node) => Object.hasOwn(attributes(node), "data-billing-saving"))
-      .length,
-    1,
-  );
-  assert.equal(descendants(options[1]).filter((node) => node.name === "Copy").length, 1);
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  const optionRules = [...css.matchAll(/(?:^|\n)\.billing-option\s*\{([^}]+)\}/g)];
-  assert.equal(optionRules.length, 1);
-  const rule = optionRules[0][1];
-  assert.match(rule, /display:\s*flex/);
-  assert.match(rule, /min-block-size:\s*48px/);
-  assert.match(rule, /border-radius:\s*var\(--radius-sm\)/);
-  assert.match(rule, /white-space:\s*nowrap/);
-  assert.doesNotMatch(rule, /flex-wrap:\s*wrap|flex-direction:\s*column/);
-  assert.match(
-    css,
-    /\.billing-option\[aria-checked="true"\]\s*\{[^}]*background:\s*var\(--color-bg-hover\);[^}]*box-shadow:\s*inset 0 0 0 2px var\(--color-primary\)/,
-  );
-  assert.match(
-    css,
-    /\.billing-control\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/,
-  );
-});
-
 test("the footer groups product and legal links with no download list and no source-code link", () => {
-  const footer = readFileSync("src/components/FinalCta.astro", "utf8");
-  assert.doesNotMatch(footer, /footer\.source|github\.com|Source code|Código-fonte/);
+  const footer = component("Footer");
+  assert.doesNotMatch(footer, /github\.com|Source code|Código-fonte/);
   for (const key of ["footer.description", "footer.product", "footer.legal", "footer.controller"])
-    assert.ok(footer.includes(key));
+    assert.ok(footer.includes(`"${key}"`), key);
   assert.doesNotMatch(footer, /desktopDownloads|footer\.android|googlePlayUrl|orbit-install-qr/);
   assert.doesNotMatch(footer, /data-(?:desktop-download|download-target|ios-trigger)/);
-  const legalColumn = descendants(components.get("FinalCta")).find(
-    (node) =>
-      node.name === "div" &&
-      attributes(node).class === "footer-column" &&
-      descendants(node).some((child) => attributes(child).name === "footer.legal"),
-  );
-  assert.ok(legalColumn);
-  assert.equal(
-    descendants(legalColumn).filter((node) => node.name === "CookiePreferences").length,
-    1,
-  );
+  const legal = footer.slice(footer.indexOf('aria-labelledby="foot-legal"'));
+  assert.equal(legal.split('id="cookies"').length, 2);
+  for (const path of ["/privacy", "/terms"]) assert.ok(legal.includes("${appUrl}" + path), path);
 });
 
-test("the closing call to action centers its column and label-hugging button at every width", () => {
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  for (const selector of ["\\.closing-copy", "\\.closing-copy \\.section-heading"]) {
-    const rules = [...css.matchAll(new RegExp(`${selector}\\s*\\{([^}]+)\\}`, "g"))];
-    assert.ok(rules.length);
-    for (const [, declarations] of rules) {
-      assert.match(declarations, /justify-items:\s*center/);
-      assert.match(declarations, /text-align:\s*center/);
-    }
-  }
-  assert.match(css, /\.section-title\s*\{[^}]*max-inline-size:\s*23ch/);
-  assert.match(css, /\.section-description\s*\{[^}]*max-inline-size:\s*55ch/);
-  const closing = descendants(components.get("FinalCta")).find(
-    (node) => attributes(node).class === "closing-copy",
-  );
-  const action = closing.children.find((node) => node.name === "PillButton");
-  assert.ok(action);
-  assert.equal(attributes(action).class, undefined);
+test("the header leads to the features, the plans and the downloads of the home page from every page", () => {
+  const header = component("Header");
+  assert.match(header, /home \? `#\$\{id\}` : `\/#\$\{id\}`/);
+  for (const id of ["features", "pricing", "downloads"])
+    assert.ok(header.includes(`href={section("${id}")}`), id);
 });
 
 test("all app and install links and QR generation share environment-backed production defaults", async () => {
@@ -506,9 +188,11 @@ test("all app and install links and QR generation share environment-backed produ
   assert.equal(stagingLinks.googlePlayUrl, staging.PUBLIC_ANDROID_INSTALL_URL);
   for (const path of [
     "src/layouts/Layout.astro",
-    "src/pages/index.astro",
     "src/pages/waitlist-confirmed.astro",
     "src/pages/orbit-install-qr.svg.ts",
+    ...["Header", "Hero", "Downloads", "Plans", "Final", "Footer", "Consent"].map(
+      (name) => `src/components/${name}.astro`,
+    ),
   ]) {
     const source = readFileSync(path, "utf8");
     assert.match(source, /from "\.\.\/config\/links"/);
@@ -528,107 +212,29 @@ test("all app and install links and QR generation share environment-backed produ
   assert.ok(workflow.includes(staging.PUBLIC_ANDROID_INSTALL_URL));
 });
 
-test("every current copy key has locale parity and Pro states the approved weekly pool", () => {
-  for (const table of [copyTables.translations, copyTables.landingCopy])
-    assert.deepEqual(Object.keys(table.en).sort(), Object.keys(table["pt-BR"]).sort());
+test("Pro states the approved weekly pool, and no text of the repository states the retired one", () => {
   for (const [language, pricing, faq] of [
-    ["en", "250 AI messages a week", "250 AI messages a week and Google Calendar import."],
+    ["en", "100 AI messages a week", "100 AI messages a week and Google Calendar import."],
     [
       "pt-BR",
-      "250 mensagens de IA por semana",
-      "250 mensagens de IA por semana e a importação do Google Agenda.",
+      "100 mensagens de IA por semana",
+      "100 mensagens de IA por semana e a importação do Google Agenda.",
     ],
   ]) {
-    assert.equal(copyTables.landingCopy[language]["pricing.pro.ai"], pricing);
-    assert.equal(copyTables.landingCopy[language]["faq.plans.a"], faq);
+    assert.equal(translations[language]["pricing.pro.ai"], pricing);
+    assert.equal(translations[language]["faq.plans.a"], faq);
   }
-});
-
-test("the language toggle keeps its 40px drawing with a centred target at least 44px in both axes", () => {
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  const toggle = css.match(/\.language-toggle\s*\{([^}]*)\}/)?.[1] ?? "";
-  const target = css.match(/\.language-toggle::before\s*\{([^}]*)\}/)?.[1] ?? "";
-  assert.match(toggle, /position:\s*relative;/);
-  assert.match(toggle, /block-size:\s*40px;/);
-  assert.match(target, /content:\s*"";/);
-  assert.match(target, /position:\s*absolute;/);
-  assert.match(target, /inset-block:\s*-2px;/);
-  assert.match(target, /inset-inline:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/);
-  assert.match(target, /border-radius:\s*inherit;/);
-  assert.doesNotMatch(target, /background/);
-});
-
-test("the downloads panel leaves the flow, moves only opacity and translate and stops under reduced motion", () => {
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  const rule = (selector) =>
-    css.match(
-      new RegExp(`${selector.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]+)\\}`),
-    )?.[1] ?? "";
-  const closed = rule(".downloads-panel");
-  const open = rule('.downloads-toggle[aria-expanded="true"] + .downloads-panel');
-  assert.match(closed, /position:\s*absolute/);
-  assert.match(closed, /visibility:\s*hidden/);
-  assert.match(closed, /opacity:\s*0/);
-  assert.doesNotMatch(
-    closed + open,
-    /transition[^;]*\b(?:height|inline-size|block-size|margin|inset)\b/,
+  const retired = new RegExp(
+    `\\b${200 + 50}(?:\\s+[\\p{L}]+){0,2}\\s+(?:messages|mensagens)`,
+    "iu",
   );
-  assert.match(closed, /opacity var\(--duration-fast\) var\(--ease-in\)/);
-  assert.match(closed, /translate var\(--duration-fast\) var\(--ease-in\)/);
-  assert.match(open, /opacity var\(--duration-normal\) var\(--ease-out\)/);
-  assert.match(open, /translate var\(--duration-normal\) var\(--ease-out\)/);
-  assert.match(
-    css,
-    /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.downloads-panel,\s*\.downloads-toggle\[aria-expanded="true"\] \+ \.downloads-panel,\s*\.downloads-chevron\s*\{\s*transition:\s*none;\s*translate:\s*none;/,
-  );
-  assert.match(open, /visibility:\s*visible/);
-  const downloads = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter(([, selectors]) => /\.downloads-|\.platform-mark/.test(selectors))
-    .map(([rule]) => rule)
-    .join("\n");
-  assert.doesNotMatch(downloads, /data-open/, "the toggle's aria-expanded is the one open state");
-  assert.doesNotMatch(downloads, /#[0-9a-f]{3,8}\b|rgba?\(/i);
-  assert.match(rule(".hero-controls"), /position:\s*relative/);
-});
-
-test("the features section holds no live Orbit demo and the hero holds no id", () => {
-  const features = sections.find((node) => attributes(node)["data-section"] === "features");
-  const hero = sections.find((node) => attributes(node)["data-section"] === "hero");
-  const demoId = (node) => /^(?:orbit-demo|demo-)/.test(attributes(node).id ?? "");
-  assert.equal(descendants(features).filter(demoId).length, 0);
-  assert.equal(descendants(hero).filter(demoId).length, 0);
-});
-
-test("the first feature row holds the interactive week card", () => {
-  const features = sections.find((node) => attributes(node)["data-section"] === "features");
-  const [week] = descendants(features).filter((node) =>
-    Object.hasOwn(attributes(node), "data-example-row"),
-  );
-  assert.ok(
-    descendants(week).some(
-      (node) => node.name === "ProductCard" && attributes(node).kind === "week",
-    ),
-  );
-  const sentence = descendants(week).find((node) => attributes(node).class === "example-sentence");
-  assert.ok(sentence);
-});
-
-test("the page loads the calendar views for the hero phones", () => {
-  const entry = readFileSync("src/pages/index.astro", "utf8");
-  assert.doesNotMatch(entry, /orbit-demo/);
-  assert.match(
-    entry,
-    /target\.matches\("\.hero-fan"\)\)\s+void import\("\.\.\/scripts\/demo-views"\)\.catch/,
-  );
-  assert.match(entry, /'\.hero-fan, \[data-week-card\]/);
-});
-
-test("the week sentence exists in both tables without dashes", () => {
-  for (const language of ["en", "pt-BR"]) {
-    for (const key of ["example.week"]) {
-      const value = copyTables.landingCopy[language][key];
-      assert.ok(value, `${language} ${key}`);
-      assert.ok([...value].every((char) => ![8211, 8212].includes(char.charCodeAt(0))));
-    }
-  }
+  assert.match(`${200 + 50} AI messages`, retired);
+  const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter((file) => /\.(?:astro|ts|js|mjs|md|txt|json|ya?ml|html|svg)$/.test(file))
+    .filter(existsSync);
+  assert.ok(files.length > 80);
+  for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), retired, file);
 });

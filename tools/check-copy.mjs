@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read translation values because keys are identifiers, not shipped copy.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ import {
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const TRANSLATIONS_FILES = ["src/i18n/translations.ts", "src/i18n/confirmed-translations.ts"];
+const TRANSLATIONS_FILES = ["src/i18n/translations.ts", "src/i18n/confirmed.ts"];
 const TOKEN_FILE = "src/styles/global.css";
 const BRAND_COLOR_GLOBS = [/^src\/.*\.(astro|css|ts)$/];
 const BRAND_COLOR_EXEMPT = [/^src\/styles\/global\.css$/];
@@ -120,7 +120,7 @@ const brandColorFindings = () => {
     ),
   );
 
-  const files = execFileSync("git", ["ls-files"], {
+  const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
@@ -130,7 +130,8 @@ const brandColorFindings = () => {
     .filter(
       (file) =>
         BRAND_COLOR_GLOBS.some((g) => g.test(file)) &&
-        !BRAND_COLOR_EXEMPT.some((g) => g.test(file)),
+        !BRAND_COLOR_EXEMPT.some((g) => g.test(file)) &&
+        existsSync(join(REPO_ROOT, file)),
     );
 
   const findings = [];

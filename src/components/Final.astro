@@ -1,0 +1,26 @@
+---
+import StoreBadge from "./StoreBadge.astro";
+import Text from "./Text.astro";
+import Title from "./Title.astro";
+import { appStoreUrl } from "../config/app-store";
+import { appUrl, googlePlayUrl } from "../config/links";
+---
+
+<section id="final" class="shot light final" aria-labelledby="final-title">
+  <canvas id="c-final" aria-hidden="true"></canvas>
+  <Title name="final.title" id="final-title" class="huge" />
+  <Text as="p" name="final.body" class="lead" />
+  <div class="actions">
+    <Text
+      as="a"
+      name="header.cta"
+      class="pill big"
+      href={appUrl}
+      data-app-entry
+      data-analytics-event="hero_app_cta_clicked"
+      data-analytics-surface="footer"
+    />
+    <StoreBadge store="google-play" href={googlePlayUrl} />
+    {appStoreUrl && <StoreBadge store="app-store" href={appStoreUrl} />}
+  </div>
+</section>

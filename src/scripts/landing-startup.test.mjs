@@ -1,461 +1,149 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
 import test from "node:test";
-import vm from "node:vm";
-import ts from "typescript";
-import { appStoreEntryUrl } from "../config/app-store.ts";
+import { openPage } from "../../tools/lib/mini-dom.mjs";
 import { scriptsFrom } from "./html.test-helper.mjs";
 
-const storePage = "https://apps.apple.com/us/app/orbit/id1234567890";
-const storeDeferred = ["back-to-top", "scroll", "header-scroll"];
-const deferred = [...storeDeferred, "waitlist-section"];
-const sectionScripts = [
-  { name: "pricing", target: 5 },
-  { name: "waitlist", target: 6 },
-];
-const flush = () => new Promise((resolve) => setImmediate(resolve));
-const firstViewport = [
-  { name: "demo-clock", task: 0 },
-  { name: "i18n", task: 0 },
-  { name: "downloads-launcher", task: 0 },
-];
+const STORE = "https://apps.apple.com/us/app/orbit/id1234567890";
+const HTML = `<main>
+  <section id="hero"></section><section id="pricing"></section>
+  <section id="ios"></section><section id="faq"></section>
+</main>`;
+const START = ["desktop-downloads", "page"];
 
-function harness({
-  scheduler = false,
-  readyState = "loading",
-  failing = [],
-  storeUrl = undefined,
-  page = readFileSync("src/pages/index.astro", "utf8"),
-} = {}) {
-  const bindings = [];
-  const mounts = [];
-  const continuations = [];
-  const listeners = new Map();
-  const observers = [];
-  let task = 0;
-  const pendingViews = ["[data-calendar]", "[data-week-days]"].map((view) => ({
-    view,
-    attributes: new Set(["data-clock-pending"]),
-    removeAttribute(name) {
-      this.attributes.delete(name);
-    },
-  }));
-  const targets = [
-    ".hero-fan",
-    '[data-section="features"]',
-    "[data-week-card]",
-    "#faq",
-    "[data-orbit-guide]",
-    "#pricing",
-    "#ios",
-  ].map((selector) => ({
-    selector,
-    attributes: new Set(["data-clock-pending"]),
-    matches: (value) =>
-      value
-        .split(",")
-        .map((part) => part.trim())
-        .includes(selector),
-    removeAttribute(name) {
-      this.attributes.delete(name);
-    },
-    querySelectorAll: (value) => (value === "[data-clock-pending]" ? pendingViews : []),
-  }));
-  const document = {
-    readyState,
-    querySelectorAll: (selectors) => {
-      const requested = selectors.split(",").map((selector) => selector.trim());
-      return targets.filter(({ selector }) => requested.includes(selector));
-    },
-  };
-  const window = {
-    addEventListener(name, callback, options) {
-      assert.equal(options.once, true);
-      if (!listeners.has(name)) listeners.set(name, []);
-      listeners.get(name).push(callback);
-    },
-    setTimeout(callback, delay) {
-      assert.equal(delay, 0);
-      continuations.push(callback);
-    },
-    ...(scheduler && {
-      scheduler: {
-        yield() {
-          assert.equal(this, window.scheduler, "yield keeps its Scheduler receiver");
-          return new Promise((resolve) => continuations.push(resolve));
+function start({ storeUrl, html = HTML } = {}) {
+  const loads = [];
+  const names = [...START, "waitlist-section", "waitlist"];
+  const page = openPage(html, {
+    environment: { PUBLIC_IOS_APP_STORE_URL: storeUrl },
+    stubs: Object.fromEntries(
+      names.map((name) => [`src/scripts/${name}`, () => (loads.push(name), {})]),
+    ),
+  });
+  page.load("src/pages/index.astro");
+  return { ...page, loads };
+}
+
+test("the page starts with the download of the visitor's system and its own controls, and no waitlist form", async () => {
+  const h = start();
+  assert.deepEqual(h.loads, START, "the first script runs before any wait");
+  await h.settled();
+  assert.deepEqual(h.loads, [...START, "waitlist-section"]);
+});
+
+test("the waitlist form loads only when its section comes near, and once", async () => {
+  const h = start();
+  await h.settled();
+  const [near] = h.observers;
+  assert.equal(h.observers.length, 1);
+  assert.deepEqual([...near.targets], [h.byId("ios")]);
+  assert.equal(near.options.rootMargin, "600px", "it is ready before a person can reach it");
+  near.callback([{ target: h.byId("ios"), isIntersecting: false }]);
+  await h.settled();
+  assert.ok(!h.loads.includes("waitlist"));
+  h.arrive(h.byId("ios"));
+  await h.settled();
+  assert.equal(h.loads.filter((name) => name === "waitlist").length, 1);
+  assert.equal(near.targets.size, 0, "the watch ends");
+});
+
+test("the App Store build watches no waitlist and loads none of its scripts", async () => {
+  const h = start({ storeUrl: STORE });
+  await h.settled();
+  assert.deepEqual(h.loads, START);
+  assert.equal(h.observers.length, 0);
+});
+
+test("a page with no waitlist section does not fail", async () => {
+  const h = start({ html: "<main></main>" });
+  await h.settled();
+  assert.deepEqual(h.loads, [...START, "waitlist-section"]);
+});
+
+test("each page binds its own first controls, and only the home page binds the cards and the plans", () => {
+  const importsOf = (source) =>
+    [...source.matchAll(/^\s*import "([^"]+)";/gm)].map(([, path]) => path.split("/").at(-1));
+  const scripts = (path) =>
+    scriptsFrom(
+      readFileSync(path, "utf8")
+        .replace(/^---[\s\S]*?\n---/, "")
+        .match(/<script>[\s\S]*/)[0],
+    ).flatMap(({ body }) => importsOf(body));
+  const shared = ["i18n", "header", "scenes"];
+  assert.deepEqual(scripts("src/pages/404.astro"), shared);
+  assert.deepEqual(
+    scripts("src/pages/waitlist-confirmed.astro"),
+    ["confirmed", ...shared],
+    "the texts of the page are there before the language starts",
+  );
+  assert.deepEqual(importsOf(readFileSync("src/scripts/page.ts", "utf8")), [
+    "i18n",
+    "cards",
+    "header",
+    "downloads",
+    "plans",
+    "titles",
+    "scenes",
+  ]);
+});
+
+test("a page whose scenes do not load gives their room back", async () => {
+  for (const [failing, kept] of [
+    [false, true],
+    [true, false],
+  ]) {
+    const page = openPage("<html class='scenes'></html>", {
+      stubs: {
+        "src/scene/scenes.js": () => {
+          if (failing) throw new Error("the chunk did not load");
+          return {};
         },
       },
-    }),
-  };
-  const context = vm.createContext({
-    environment: { PUBLIC_IOS_APP_STORE_URL: appStoreEntryUrl(storeUrl) },
-    window,
-    document,
-    exports: {},
-    IntersectionObserver: class {
-      observed = new Set();
-      constructor(callback) {
-        this.callback = callback;
-        observers.push(this);
-      }
-      observe(target) {
-        this.observed.add(target);
-      }
-      unobserve(target) {
-        this.observed.delete(target);
-      }
-      disconnect() {
-        this.observed.clear();
-      }
-    },
-  });
-  const modules = new Map();
-  function require(path) {
-    if (modules.has(path)) return modules.get(path);
-    if (path === "../scripts/task-queue" || path === "./task-queue") {
-      const exports = {};
-      const code = ts.transpileModule(readFileSync("src/scripts/task-queue.ts", "utf8"), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-      }).outputText;
-      vm.runInContext(`(function(exports, require) {\n${code}\n})`, context)(exports, require);
-      modules.set(path, exports);
-      return exports;
-    }
-    bindings.push({ name: path.split("/").at(-1), task });
-    if (failing.includes(path.split("/").at(-1))) throw new Error(`chunk ${path} failed to load`);
-    const exports = {
-      mountWeek: (target) => mounts.push({ name: "week", target }),
-    };
-    modules.set(path, exports);
-    return exports;
-  }
-  context.require = require;
-  const source = scriptsFrom(page)[0].body.replaceAll("import.meta.env", "environment");
-  vm.runInContext(
-    ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText,
-    context,
-  );
-  return {
-    bindings,
-    mounts,
-    targets,
-    pendingViews,
-    continuations,
-    observed: () => [...observers[0].observed].map(({ selector }) => selector),
-    load: () => {
-      document.readyState = "complete";
-      for (const callback of listeners.get("load") ?? []) callback();
-      listeners.delete("load");
-    },
-    intersect(index) {
-      for (const observer of observers)
-        observer.callback(
-          [...observer.observed].map((target) => ({
-            target,
-            isIntersecting: target === targets[index],
-          })),
-        );
-    },
-    async drain() {
-      for (let count = 0; count < 100; count++) {
-        await flush();
-        if (!continuations.length) return;
-        task++;
-        continuations.shift()();
-      }
-      assert.fail("startup tasks must finish");
-    },
-  };
-}
-
-for (const [opening, closing] of [
-  ["<SCRIPT>", "</SCRIPT>"],
-  ["<script>", "</script \n>"],
-  ['<ScRiPt data-startup="true">', "</sCrIpT\t>"],
-  ['<ScRiPt data-startup="true">', "</sCrIpT\t\n bar>"],
-  ["<script>", "</script/foo>"],
-  ["<script>", "</script/ >"],
-]) {
-  test(`startup extraction accepts ${opening} and ${closing.trim()}`, async () => {
-    const page = readFileSync("src/pages/index.astro", "utf8")
-      .replace("<script>", opening)
-      .replace("</script>", closing);
-    const h = harness({ page });
-    assert.deepEqual(h.bindings, firstViewport);
-    h.intersect(1);
-    h.load();
-    await h.drain();
-    for (const name of [...deferred, "product-metrics", "demo-views"])
-      assert.ok(h.bindings.some((binding) => binding.name === name));
-  });
-}
-
-for (const scheduler of [false, true]) {
-  for (const readyState of ["loading", "complete"]) {
-    test(`page import reserves synchronous binding for the first viewport (scheduler: ${scheduler}, document: ${readyState})`, async () => {
-      const h = harness({ scheduler, readyState });
-      assert.deepEqual(h.bindings, firstViewport);
-      await flush();
-      assert.deepEqual(h.bindings, firstViewport);
-      if (readyState === "loading") assert.equal(h.continuations.length, 0);
-      h.load();
-      await flush();
-      assert.deepEqual(h.bindings, firstViewport);
-      await h.drain();
-      assert.deepEqual(
-        h.bindings.slice(firstViewport.length).map(({ name }) => name),
-        deferred,
-      );
-      assert.equal(new Set(h.bindings.map(({ task }) => task)).size, deferred.length + 1);
     });
-  }
-
-  test(`the hero phones load the calendar views at once and not the demo (scheduler: ${scheduler})`, async () => {
-    const h = harness({ scheduler });
-    h.intersect(0);
-    await flush();
-    assert.deepEqual(
-      h.bindings.map(({ name }) => name),
-      [...firstViewport.map(({ name }) => name), "demo-views"],
-    );
-    h.load();
-    await h.drain();
-    const names = h.bindings.map(({ name }) => name);
-    for (const name of ["product-metrics", "week"]) assert.ok(!names.includes(name), name);
-  });
-
-  test(`a direct visit below the hero binds feature controls (scheduler: ${scheduler})`, async () => {
-    const h = harness({ scheduler });
-    h.intersect(1);
-    h.load();
-    await h.drain();
-    assert.ok(h.bindings.some(({ name }) => name === "product-metrics"));
-    assert.ok(h.bindings.some(({ name }) => name === "demo-views"));
-  });
-}
-
-test("the hero week card loads its renderer when it comes into view, without waiting for load", async () => {
-  const h = harness();
-  h.intersect(2);
-  await flush();
-  assert.deepEqual(
-    h.bindings.map(({ name }) => name),
-    [...firstViewport.map(({ name }) => name), "week"],
-  );
-  assert.deepEqual(h.mounts, [{ name: "week", target: h.targets[2] }]);
-});
-
-test("a guide that comes near loads the guide blink after load", async () => {
-  const h = harness();
-  h.intersect(4);
-  await flush();
-  assert.deepEqual(h.bindings, firstViewport);
-  h.load();
-  await h.drain();
-  const names = h.bindings.map(({ name }) => name);
-  assert.ok(names.includes("guide-blink"));
-});
-
-test("the guide blink stays unloaded until a guide comes near", async () => {
-  const h = harness();
-  h.load();
-  await h.drain();
-  assert.ok(!h.bindings.some(({ name }) => name === "guide-blink"));
-});
-
-test("the calendar and the chart labels load only when the features come near", async () => {
-  const h = harness();
-  h.load();
-  await h.drain();
-  const names = () => h.bindings.map(({ name }) => name);
-  for (const name of demoViewModules) assert.ok(!names().includes(name), name);
-  h.intersect(1);
-  await h.drain();
-  for (const name of ["demo-views", "product-metrics"]) assert.ok(names().includes(name), name);
-  assert.deepEqual(h.mounts, [], "the week card mounts only when it comes into view");
-});
-
-test("a section script never loads after load until its section comes near", async () => {
-  const h = harness();
-  h.load();
-  await h.drain();
-  const names = () => h.bindings.map(({ name }) => name);
-  for (const { name } of sectionScripts) assert.ok(!names().includes(name), name);
-  for (const { name, target } of sectionScripts) {
-    for (const other of [0, 1, 2, 3, 4]) h.intersect(other);
-    await h.drain();
-    assert.ok(!names().includes(name), `${name} waits for its own section`);
-    h.intersect(target);
-    await h.drain();
-    assert.ok(names().includes(name), `${name} loads when its section comes near`);
+    page.load("src/scripts/scenes.ts");
+    await page.settled();
+    assert.equal(page.document.documentElement.classList.contains("scenes"), kept);
   }
 });
 
-test("a direct visit to the pricing or the waitlist loads its script after load, not during startup", async () => {
-  for (const { name, target } of sectionScripts) {
-    const h = harness();
-    h.intersect(target);
-    await flush();
-    assert.deepEqual(h.bindings, firstViewport);
-    h.load();
-    await h.drain();
-    const bound = h.bindings.find((binding) => binding.name === name);
-    assert.ok(bound?.task > 0, `${name} waits for load in a later task`);
-  }
-});
-
-test("the page script observes the waitlist and loads its scripts only when appStoreUrl is unset", async () => {
-  for (const storeUrl of [undefined, "https://example.com/not-app-store"]) {
-    const h = harness({ storeUrl });
-    assert.ok(h.observed().includes("#pricing"));
-    assert.ok(h.observed().includes("#ios"));
-    h.intersect(6);
-    h.load();
-    await h.drain();
-    const names = h.bindings.map(({ name }) => name);
-    assert.ok(names.includes("waitlist-section"));
-    assert.ok(names.includes("waitlist"));
-  }
-  const store = harness({ storeUrl: storePage });
-  assert.ok(store.observed().includes("#pricing"));
-  assert.ok(!store.observed().includes("#ios"));
-  store.intersect(6);
-  store.load();
-  await store.drain();
-  assert.deepEqual(
-    store.bindings.slice(firstViewport.length).map(({ name }) => name),
-    storeDeferred,
-  );
-  store.intersect(5);
-  await store.drain();
-  assert.ok(store.bindings.some(({ name }) => name === "pricing"));
-});
-
-test("the FAQ disclosure loads only when the FAQ comes near", async () => {
-  const h = harness();
-  const names = () => h.bindings.map(({ name }) => name);
-  h.load();
-  await h.drain();
-  assert.deepEqual(names().slice(firstViewport.length), deferred);
-  assert.ok(!names().includes("faq"), "a visit that never reaches the FAQ never loads it");
-  for (const other of [0, 1, 2]) h.intersect(other);
-  await h.drain();
-  assert.ok(!names().includes("faq"), "only the FAQ section loads the FAQ disclosure");
-  h.intersect(3);
-  await h.drain();
-  assert.ok(names().includes("faq"), "the FAQ section loads the FAQ disclosure");
-});
-
-test("a direct visit to the FAQ loads its disclosure after load, not during startup", async () => {
-  const h = harness();
-  h.intersect(3);
-  await flush();
-  assert.deepEqual(h.bindings, firstViewport);
-  h.load();
-  await h.drain();
-  const faq = h.bindings.find(({ name }) => name === "faq");
-  assert.ok(faq?.task > 0, "the FAQ disclosure waits for load in a later task");
-});
-
-test("a view whose chunk fails to load shows its build-rendered content instead of staying hidden", async () => {
-  const h = harness({ failing: ["week", "demo-views"] });
-  h.intersect(2);
-  h.intersect(1);
-  await h.drain();
-  assert.deepEqual(h.mounts, []);
-  assert.ok(!h.targets[2].attributes.has("data-clock-pending"), "the week card");
-  for (const { view, attributes } of h.pendingViews)
-    assert.ok(!attributes.has("data-clock-pending"), view);
-});
-
-test("the calendar loads as soon as the features come near, without waiting for load or the chart controls", async () => {
-  const h = harness();
-  h.intersect(1);
-  await flush();
-  const names = () => h.bindings.map(({ name }) => name);
-  assert.ok(names().includes("demo-views"));
-  assert.ok(!names().includes("product-metrics"));
-  h.load();
-  await h.drain();
-  assert.ok(names().includes("product-metrics"));
-});
-
-test("the hero binds the download target with its own first-viewport script, not after load", () => {
-  const hero = scriptsFrom(readFileSync("src/components/Hero.astro", "utf8"));
-  assert.equal(hero.length, 1);
-  assert.match(hero[0].body, /import "\.\.\/scripts\/desktop-downloads";/);
-  assert.doesNotMatch(readFileSync("src/pages/index.astro", "utf8"), /desktop-downloads/);
-});
-
-const demoViewModules = ["demo-views", "calendar", "calendar-view", "week"];
-
-function moduleFile(from, specifier) {
-  return `${join(dirname(from), specifier)}.ts`;
-}
-
-function importsOf(file, code, { dynamic }) {
-  const specifiers = [];
-  const visit = (node) => {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier &&
-      !node.importClause?.isTypeOnly
-    )
-      specifiers.push(node.moduleSpecifier.text);
-    if (
-      dynamic &&
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      ts.isStringLiteral(node.arguments[0])
-    )
-      specifiers.push(node.arguments[0].text);
-    ts.forEachChild(node, visit);
-  };
-  visit(ts.createSourceFile(file, code, ts.ScriptTarget.ES2022));
-  return specifiers
-    .filter((specifier) => specifier.startsWith("."))
-    .map((specifier) => moduleFile(file, specifier));
-}
-
-function startupModules() {
-  const seen = new Set();
-  const visit = (file) => {
-    if (seen.has(file)) return;
-    seen.add(file);
-    importsOf(file, readFileSync(file, "utf8"), { dynamic: true }).forEach(visit);
-  };
-  const page = "src/pages/index.astro";
-  for (const file of [
-    page,
-    "src/layouts/Layout.astro",
-    "src/components/Hero.astro",
-    "src/components/PillButton.astro",
+test("the page gives a scene its room only when this browser can draw it", () => {
+  for (const [name, { stream = true, context = {} }, expected] of [
+    ["a browser with WebGL", {}, true],
+    ["a browser with no WebGL, or only a slow one", { context: null }, false],
+    ["a browser that cannot unpack the models", { stream: false }, false],
   ]) {
-    for (const { body } of scriptsFrom(readFileSync(file, "utf8"))) {
-      importsOf(file, body, { dynamic: file !== page }).forEach(visit);
-    }
+    const page = openPage("<html></html>");
+    if (stream) page.window.DecompressionStream = class {};
+    const asked = [];
+    page.document.createElement = () => ({
+      getContext: (kind, options) => {
+        asked.push([kind, options.failIfMajorPerformanceCaveat]);
+        return context;
+      },
+    });
+    page.load("src/scene/boot.js");
+    assert.equal(page.document.documentElement.classList.contains("scenes"), expected, name);
+    assert.deepEqual(asked, stream ? [["webgl2", true]] : [], name);
   }
-  return [...seen].map((file) => basename(file).replace(/\.ts$/, ""));
-}
-
-test("the startup scripts never import the deferred demo views, even dynamically", () => {
-  const modules = startupModules();
-  assert.ok(modules.includes("demo-clock"), modules.join(", "));
-  for (const name of demoViewModules)
-    assert.ok(!modules.includes(name), `${name} in ${modules.join(", ")}`);
 });
 
-test("the deferred views hide their build dates only when scripts run", () => {
-  const css = readFileSync("src/styles/landing.css", "utf8");
-  assert.match(
-    css,
-    /@media \(scripting: enabled\) \{\s*\[data-clock-pending\]\s*:is\([^)]*\[data-week-days\][^)]*\[data-calendar-grid\][^)]*\)\s*\{\s*visibility: hidden;/,
-  );
-  assert.doesNotMatch(
-    css.replace(/@media \(scripting: enabled\) \{[\s\S]*?\n\}/g, ""),
-    /data-clock-pending/,
-  );
+test("a title below the first screen waits for its arrival, and never with less motion", () => {
+  const html = `<main><h2 id="first"><span class="w">One</span></h2>
+    <h2 id="later"><span class="w">Two</span> <span class="w">words</span></h2></main>`;
+  const run = (reduced) => {
+    const page = openPage(html, { reduced });
+    page.byId("later").getBoundingClientRect = () => ({ top: 2000 });
+    page.load("src/scripts/titles.ts");
+    return page;
+  };
+  const page = run(false);
+  const [first, later] = [page.byId("first"), page.byId("later")];
+  assert.ok(!first.classList.contains("wait"), "a title on the screen never hides");
+  assert.ok(later.classList.contains("wait"));
+  page.arrive(later);
+  assert.ok(!later.classList.contains("wait"));
+  assert.ok(later.classList.contains("said"));
+  const calm = run(true);
+  assert.ok(!calm.byId("later").classList.contains("wait"));
+  assert.equal(calm.observers.length, 0);
 });

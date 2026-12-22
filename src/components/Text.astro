@@ -1,0 +1,12 @@
+---
+import type { HTMLTag, Polymorphic } from "astro/types";
+import { say, type TextKey } from "../scripts/text";
+
+type Props<Tag extends HTMLTag> = Polymorphic<{ as: Tag }> & { name: TextKey };
+
+const { name, as: Tag = "span", ...attributes } = Astro.props;
+const text = say(name);
+---
+
+<Tag data-t={name} translate={/\bOrbit\b/.test(text) ? "no" : undefined} {...attributes}>{text}</Tag
+>

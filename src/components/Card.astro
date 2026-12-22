@@ -1,0 +1,16 @@
+---
+import { firstMarkup, TODAY, type CardName } from "../scripts/cards-markup";
+
+interface Props {
+  name: CardName;
+}
+
+const { name } = Astro.props;
+---
+
+<div
+  class="card"
+  data-card={name}
+  data-today={name === "month" ? TODAY.toDateString() : undefined}
+  set:html={firstMarkup[name]()}
+/>

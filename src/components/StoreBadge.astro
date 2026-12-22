@@ -1,0 +1,36 @@
+---
+import { translations } from "../i18n/translations";
+
+interface Props {
+  store: "google-play" | "app-store";
+  href: string;
+}
+
+const { store, href } = Astro.props;
+const { name, width, event } = {
+  "google-play": { name: "download.googlePlay", width: 196, event: "android_install_clicked" },
+  "app-store": { name: "download.appStore", width: 174, event: "ios_install_clicked" },
+}[store] as {
+  name: "download.googlePlay" | "download.appStore";
+  width: number;
+  event: string;
+};
+---
+
+<a class="badge" href={href} data-analytics-event={event} data-analytics-surface="final"
+  ><img
+    lang="en"
+    src={`/badges/${store}-en.svg`}
+    width={width}
+    height="58"
+    alt={translations.en[name]}
+    loading="lazy"
+  /><img
+    lang="pt-BR"
+    src={`/badges/${store}-pt-br.svg`}
+    width={width}
+    height="58"
+    alt={translations["pt-BR"][name]}
+    loading="lazy"
+  /></a
+>

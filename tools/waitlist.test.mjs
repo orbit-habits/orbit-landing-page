@@ -1,19 +1,14 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import vm from "node:vm";
-import ts from "typescript";
+import { moduleLoader } from "./lib/mini-dom.mjs";
 
-const scripts = new Map();
-for (const path of ["../config/pricing", "../i18n/translations", "./i18n", "./waitlist"]) {
-  const source = await readFile(new URL(`../src/scripts/${path}.ts`, import.meta.url), "utf8");
-  scripts.set(
-    path,
-    ts.transpileModule(source.replaceAll("import.meta.env", "environment"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText,
-  );
-}
+const IDS = {
+  form: "waitlist",
+  email: "email",
+  submit: "waitlist-send",
+  status: "waitlist-status",
+  turnstile: "waitlist-turnstile",
+};
 
 function createHarness(
   language,
@@ -43,8 +38,10 @@ function createHarness(
   let formResets = 0;
   let widgetPresent = false;
   const elements = new Map();
-  for (const id of ["form", "email", "submit", "submit-label", "status", "turnstile"]) {
-    elements.set(`waitlist-${id}`, {
+  for (const id of Object.keys(IDS)) {
+    elements.set(IDS[id], {
+      attributes: {},
+      focused: 0,
       value: "person@example.com",
       textContent: "",
       style: {},
@@ -54,7 +51,12 @@ function createHarness(
       addEventListener(type, listener) {
         this.listeners.set(type, listener);
       },
-      focus() {},
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      },
+      focus() {
+        this.focused++;
+      },
       getBoundingClientRect: () => ({
         width: id === "turnstile" && !widgetPresent ? 0 : width,
       }),
@@ -63,7 +65,7 @@ function createHarness(
       },
     });
   }
-  elements.set("lang-toggle", {
+  elements.set("lang", {
     setAttribute() {},
     addEventListener: (type, listener) => windowListeners.set(`toggle:${type}`, listener),
   });
@@ -106,8 +108,10 @@ function createHarness(
   const flush = async () => {
     for (let i = 0; i < 12; i++) await Promise.resolve();
   };
-  const context = vm.createContext({
-    environment: { PUBLIC_TURNSTILE_SITE_KEY: siteKey, DEV: dev },
+  const signals = [];
+  const globals = {
+    Intl,
+    EventTarget,
     navigator: { language },
     console: { error: (...args) => logs.push(args) },
     Date: class extends Date {
@@ -118,11 +122,7 @@ function createHarness(
     setTimeout: schedule,
     clearTimeout: cancel,
     queueMicrotask,
-    CustomEvent: class {
-      constructor(type) {
-        this.type = type;
-      }
-    },
+    CustomEvent,
     ResizeObserver: class {
       constructor(callback) {
         resizeCallback = callback;
@@ -151,6 +151,7 @@ function createHarness(
         };
       },
       documentElement: {},
+      querySelector: () => null,
       querySelectorAll: () => [],
       getElementById: (id) => elements.get(id) ?? null,
     },
@@ -166,23 +167,17 @@ function createHarness(
       if (response instanceof Error) throw response;
       return response;
     },
+  };
+  const load = moduleLoader(globals, {
+    environment: { PUBLIC_TURNSTILE_SITE_KEY: siteKey, DEV: dev },
   });
-  const modules = new Map();
-  function require(path) {
-    if (!modules.has(path)) {
-      assert.ok(scripts.has(path), `production module exists: ${path}`);
-      const exports = {};
-      vm.runInContext(`(function(exports, require) {\n${scripts.get(path)}\n})`, context)(
-        exports,
-        require,
-      );
-      modules.set(path, exports);
-    }
-    return modules.get(path);
-  }
-  require("./waitlist");
+  load("src/scripts/i18n.ts");
+  const { talk } = load("src/scripts/page-signals.ts");
+  for (const signal of ["sent", "wrong"]) talk.addEventListener(signal, () => signals.push(signal));
+  load("src/scripts/waitlist.ts");
   return {
     requests,
+    signals,
     resets,
     removals,
     logs,
@@ -208,13 +203,13 @@ function createHarness(
       await flush();
     },
     async loadScript({ globalCallback = true } = {}) {
-      context.window.turnstile = api;
-      if (globalCallback) context.window.onWaitlistTurnstileLoad?.();
+      globals.window.turnstile = api;
+      if (globalCallback) globals.window.onWaitlistTurnstileLoad?.();
       else appendedScripts.at(-1).fire("load");
       await flush();
     },
     get loadGlobal() {
-      return context.window.onWaitlistTurnstileLoad;
+      return globals.window.onWaitlistTurnstileLoad;
     },
     toggleLanguage: () => windowListeners.get("toggle:click")(),
     resize(value, event = "resize") {
@@ -223,24 +218,27 @@ function createHarness(
       resizeCallback?.();
     },
     elements,
-    strings: require("../i18n/translations").translations[language],
+    strings: load("src/i18n/translations.ts").translations[language],
     get formResets() {
       return formResets;
     },
     get renderCalls() {
       return renderCalls;
     },
-    triggerChallenge: (event) => elements.get("waitlist-email").listeners.get(event)(),
+    triggerChallenge: (event) => elements.get("email").listeners.get(event)(),
     get challenge() {
       return challenge;
     },
     async solve(token) {
-      elements.get("waitlist-email").listeners.get("focus")();
+      elements.get("email").listeners.get("focus")();
       await flush();
       assert.ok(challenge, "focus initializes the production challenge");
       challenge.callback(token);
     },
-    submit: () => elements.get("waitlist-form").listeners.get("submit")({ preventDefault() {} }),
+    async submit() {
+      elements.get("waitlist").listeners.get("submit")({ preventDefault() {} });
+      await new Promise((resolve) => setImmediate(resolve));
+    },
   };
 }
 
@@ -251,23 +249,51 @@ const challengeRejection = () =>
   );
 
 for (const language of ["en", "pt-BR"]) {
-  test(`${language}: missing key stays closed and announces failure once across 25 keystrokes`, async () => {
+  test(`${language}: missing key never sends, and says once that the check is needed`, async () => {
     const harness = createHarness(language, [], { siteKey: "" });
+    const status = harness.elements.get("waitlist-status");
     for (let i = 0; i < 25; i++) {
-      harness.elements.get("waitlist-email").value += "a";
+      harness.elements.get("email").value += "a";
       harness.triggerChallenge("input");
     }
     await harness.flush();
-    assert.equal(harness.elements.get("waitlist-submit").disabled, true);
-    assert.equal(
-      harness.elements.get("waitlist-status").textContent,
-      harness.strings["ios.challengeFailed"],
-    );
+    assert.equal(harness.renderCalls, 0);
+    assert.equal(harness.appendedScripts.length, 0, "no key asks for no script of the check");
+    harness.elements.get("email").value = "person@example.com";
+    for (let i = 0; i < 3; i++) await harness.submit();
+    assert.equal(status.textContent, harness.strings["ios.challengeFailed"]);
+    assert.equal(status.dataset.kind, "challenge-error");
     assert.equal(harness.statusUpdates, 1);
-    harness.elements.get("waitlist-email").value = "person@example.com";
-    await harness.submit();
     assert.equal(harness.requests.length, 0);
-    assert.equal(harness.statusUpdates, 1);
+  });
+
+  test(`${language}: a submit before the check ends sends nothing, and the solved check clears the message`, async () => {
+    const harness = createHarness(language, [new Response(null, { status: 200 })]);
+    const status = harness.elements.get("waitlist-status");
+    await harness.submit();
+    await harness.flush();
+    assert.equal(harness.requests.length, 0);
+    assert.equal(status.textContent, harness.strings["ios.challengeFailed"]);
+    assert.equal(harness.renderCalls, 1, "the submit starts the check");
+    assert.equal(harness.challenge.language, language === "en" ? "en" : "pt-br");
+    harness.challenge.callback("token");
+    assert.equal(status.textContent, "");
+    await harness.submit();
+    assert.equal(harness.requests.length, 1);
+    assert.equal(status.textContent, harness.strings["ios.success"]);
+    assert.deepEqual(harness.signals, ["wrong", "sent"], "the scene reacts to each answer");
+  });
+
+  test(`${language}: a language change renders the check again in the new language`, async () => {
+    const harness = createHarness(language, []);
+    await harness.solve("old-token");
+    harness.toggleLanguage();
+    await harness.flush();
+    assert.deepEqual(harness.removals, ["test-widget"]);
+    assert.equal(harness.renderCalls, 2);
+    assert.equal(harness.challenge.language, language === "en" ? "pt-br" : "en");
+    await harness.submit();
+    assert.equal(harness.requests.length, 0, "the token of the removed check is not used");
   });
 
   test(`${language}: server challenge rejection shows recovery and retries with a fresh token`, async () => {
@@ -282,18 +308,18 @@ for (const language of ["en", "pt-BR"]) {
       harness.elements.get("waitlist-status").textContent,
       harness.strings["ios.challengeFailed"],
     );
-    assert.equal(harness.elements.get("waitlist-email").value, "person@example.com");
-    assert.equal(harness.elements.get("waitlist-status").style.color, "var(--color-status-bad)");
-    assert.equal(harness.elements.get("waitlist-submit").disabled, true);
+    assert.equal(harness.elements.get("email").value, "person@example.com");
+    assert.match(harness.elements.get("waitlist-status").dataset.kind, /-error$/);
+    assert.equal(harness.elements.get("waitlist-send").disabled, false);
     assert.equal(harness.formResets, 0);
     assert.deepEqual(harness.resets, ["test-widget"]);
     await harness.submit();
     assert.equal(harness.requests.length, 1, "the rejected token cannot be reused");
 
     await harness.solve("fresh-token");
-    assert.equal(harness.elements.get("waitlist-submit").disabled, false);
+    assert.equal(harness.elements.get("waitlist-send").disabled, false);
     assert.equal(harness.elements.get("waitlist-status").textContent, "");
-    assert.notEqual(harness.elements.get("waitlist-status").style.color, "var(--color-status-bad)");
+    assert.equal(harness.elements.get("waitlist-status").dataset.kind, "success");
     await harness.submit();
     harness.challenge.callback("renewed-token");
     assert.equal(
@@ -316,13 +342,18 @@ for (const language of ["en", "pt-BR"]) {
 
   test(`${language}: invalid local email never sends a request`, async () => {
     const harness = createHarness(language, []);
-    harness.elements.get("waitlist-email").value = "invalid";
+    harness.elements.get("email").value = "invalid";
     await harness.submit();
     assert.equal(
       harness.elements.get("waitlist-status").textContent,
       harness.strings["ios.invalidEmail"],
     );
     assert.equal(harness.requests.length, 0);
+    assert.equal(harness.elements.get("email").attributes["aria-invalid"], "true");
+    assert.equal(harness.elements.get("email").focused, 1, "the focus returns to the field");
+    harness.elements.get("email").value = "person@example.com";
+    await harness.submit();
+    assert.equal(harness.elements.get("email").attributes["aria-invalid"], "false");
   });
 
   test(`${language}: service unavailability keeps the generic error`, async () => {
@@ -333,12 +364,24 @@ for (const language of ["en", "pt-BR"]) {
     assert.deepEqual(harness.resets, ["test-widget"]);
     harness.challenge.callback("renewed-token");
     assert.equal(harness.requests.length, 1);
-    assert.equal(harness.elements.get("waitlist-email").value, "person@example.com");
-    assert.equal(harness.elements.get("waitlist-submit").disabled, false);
+    assert.equal(harness.elements.get("email").value, "person@example.com");
+    assert.equal(harness.elements.get("waitlist-send").disabled, false);
     assert.equal(harness.elements.get("waitlist-status").textContent, harness.strings["ios.error"]);
-    assert.equal(harness.elements.get("waitlist-status").style.color, "var(--color-status-bad)");
+    assert.match(harness.elements.get("waitlist-status").dataset.kind, /-error$/);
   });
 }
+
+test("a server answer about the email keeps the address and names the field", async () => {
+  const h = createHarness("en", [
+    Response.json({ type: "ValidationFailure", errors: { Email: ["bad"] } }, { status: 400 }),
+  ]);
+  await h.solve("valid-token");
+  await h.submit();
+  assert.equal(h.elements.get("waitlist-status").textContent, h.strings["ios.invalidEmail"]);
+  assert.equal(h.elements.get("waitlist-status").dataset.kind, "submission-error");
+  assert.equal(h.elements.get("email").value, "person@example.com");
+  assert.equal(h.formResets, 0);
+});
 
 for (const language of ["en", "pt-BR"]) {
   test(`${language}: accepts 254 email characters and refuses 255 before fetching`, async () => {
@@ -346,7 +389,7 @@ for (const language of ["en", "pt-BR"]) {
       const h = createHarness(language, [new Response(null, { status: 200 })]);
       const email = `${"a".repeat(length - 12)}@example.com`;
       assert.equal(email.length, length);
-      h.elements.get("waitlist-email").value = email;
+      h.elements.get("email").value = email;
       await h.solve("valid-token");
       await h.submit();
       assert.equal(h.requests.length, length === 254 ? 1 : 0);
@@ -363,10 +406,9 @@ for (const language of ["en", "pt-BR"]) {
     await h.submit();
     assert.equal(h.elements.get("waitlist-status").textContent, h.strings["ios.error"]);
     assert.deepEqual(h.resets, ["test-widget"]);
-    assert.equal(h.elements.get("waitlist-submit").disabled, true);
-    assert.equal(h.requests.length, 1);
-    h.challenge.callback("fresh-token");
-    assert.equal(h.elements.get("waitlist-submit").disabled, false);
+    await h.submit();
+    assert.equal(h.requests.length, 1, "the used token is not sent again");
+    assert.equal(h.elements.get("waitlist-send").disabled, false);
   });
 
   test(`${language}: shows the submitting label while the join is in flight`, async () => {
@@ -376,12 +418,16 @@ for (const language of ["en", "pt-BR"]) {
     });
     const h = createHarness(language, [response]);
     await h.solve("valid-token");
+    assert.equal(h.elements.get("waitlist-send").disabled, false);
     const pending = h.submit();
-    assert.equal(h.elements.get("waitlist-submit").disabled, true);
-    assert.equal(h.elements.get("waitlist-submit-label").textContent, h.strings["ios.submitting"]);
+    assert.equal(h.elements.get("waitlist-send").disabled, true);
+    assert.equal(h.elements.get("waitlist-send").textContent, h.strings["ios.submitting"]);
+    await h.submit();
+    assert.equal(h.requests.length, 1, "a second press sends no second request");
     complete(new Response(null, { status: 200 }));
     await pending;
-    assert.equal(h.elements.get("waitlist-submit-label").textContent, h.strings["ios.button"]);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(h.elements.get("waitlist-send").textContent, h.strings["ios.button"]);
     assert.equal(h.elements.get("waitlist-status").textContent, h.strings["ios.success"]);
   });
 
@@ -391,7 +437,7 @@ for (const language of ["en", "pt-BR"]) {
       new Response(null, { status: 200 }),
     ]);
     for (const token of ["first-token", "second-token"]) {
-      h.elements.get("waitlist-email").value = "person@example.com";
+      h.elements.get("email").value = "person@example.com";
       await h.solve(token);
       await h.submit();
       assert.equal(h.elements.get("waitlist-status").textContent, h.strings["ios.success"]);

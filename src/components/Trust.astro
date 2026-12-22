@@ -1,0 +1,28 @@
+---
+import Text from "./Text.astro";
+import { appStoreUrl } from "../config/app-store";
+
+const facts = [
+  { canvas: "c-free", title: "trust.free.title", caption: "trust.free.caption" },
+  { canvas: "c-ok", title: "trust.approval.title", caption: "trust.approval.caption" },
+  {
+    canvas: "c-where",
+    title: "hero.platforms",
+    caption: appStoreUrl ? "trust.platforms.captionStore" : "trust.platforms.caption",
+  },
+] as const;
+---
+
+<section id="trust" class="shot light trust">
+  <div class="in three">
+    {
+      facts.map(({ canvas, title, caption }) => (
+        <div>
+          <canvas id={canvas} aria-hidden="true" />
+          <Text as="h3" aria-level="2" name={title} />
+          <Text as="p" name={caption} />
+        </div>
+      ))
+    }
+  </div>
+</section>

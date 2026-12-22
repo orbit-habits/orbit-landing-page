@@ -1,45 +1,53 @@
 ---
-import PillButton from "./PillButton.astro";
-import LanguageToggle from "./LanguageToggle.astro";
-import Copy from "./Copy.astro";
-import { translations } from "../i18n/translations";
-import orbitLockup from "../../public/brand/orbit-lockup.svg?raw";
+import Logo from "./Logo.astro";
+import Text from "./Text.astro";
+import { appUrl } from "../config/links";
+import { label } from "../i18n/attributes";
+
 interface Props {
-  appUrl: string;
+  home: boolean;
 }
-const { appUrl } = Astro.props;
-const lockup = orbitLockup
-  .replace(/<title\b[^>]*>[\s\S]*?<\/title>/g, "")
-  .replace(/\saria-labelledby="[^"]*"/g, "");
+
+const { home } = Astro.props;
+const section = (id: string) => (home ? `#${id}` : `/#${id}`);
 ---
 
-<header id="site-header" class="site-header">
-  <nav class="header-content" aria-label={translations.en["nav.label"]} data-i18n-label="nav.label">
-    <a href="/" class="brand" aria-label="Orbit" translate="no"
-      ><span class="brand-lockup" aria-hidden="true" set:html={lockup} /></a
-    >
-    <div class="header-links">
-      <a href="#features"><Copy name="nav.features" /></a>
-      <a href="#pricing"><Copy name="nav.pricing" /></a>
-      <a
-        href="#downloads"
-        data-analytics-event="download_list_opened"
-        data-analytics-surface="header_download"><Copy name="download.label" /></a
-      >
-    </div>
-    <div class="header-actions">
-      <LanguageToggle />
-      <PillButton
-        href={appUrl}
-        appEntry
-        variant="secondary"
-        size="sm"
-        class="header-open"
-        analyticsEvent="header_app_cta_clicked"
-        analyticsSurface="header"
-        ><span translate="no" data-i18n="header.cta">{translations.en["header.cta"]}</span
-        ></PillButton
-      >
-    </div>
+<header id="top" class="dark high">
+  <Logo href={home ? "#hero" : "/"} />
+  <nav id="menu" {...label("nav.label")}>
+    <Text as="a" name="nav.features" href={section("features")} />
+    <Text as="a" name="nav.pricing" href={section("pricing")} />
+    <Text
+      as="a"
+      name="download.label"
+      id="nav-download"
+      href={section("downloads")}
+      data-analytics-event="download_list_opened"
+      data-analytics-surface="header_download"
+    />
   </nav>
+  <Text
+    as="button"
+    type="button"
+    name="language.name"
+    id="lang"
+    class="quiet"
+    {...label("language.switch")}
+  />
+  <Text
+    as="a"
+    name="header.cta"
+    class="pill plain"
+    href={appUrl}
+    data-app-entry
+    data-analytics-event="header_app_cta_clicked"
+    data-analytics-surface="header"
+  />
+  <button
+    type="button"
+    id="burger"
+    aria-expanded="false"
+    aria-controls="menu"
+    {...label("nav.menu")}><i></i><i></i></button
+  >
 </header>

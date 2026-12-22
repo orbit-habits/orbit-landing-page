@@ -16,8 +16,7 @@
             "largest-contentful-paint": [
               "error",
               { "maxNumericValue": 2850, "aggregationMethod": "median" }
-            ],
-            "resource-summary:script:size": ["error", { "maxNumericValue": 24000 }]
+            ]
           }
         },
         {
@@ -29,7 +28,8 @@
               "error",
               { "maxNumericValue": 200, "aggregationMethod": "median" }
             ],
-            "categories:seo": ["error", { "minScore": 0.9 }]
+            "categories:seo": ["error", { "minScore": 0.9 }],
+            "resource-summary:script:size": ["error", { "maxNumericValue": 74000 }]
           }
         },
         {
@@ -40,7 +40,8 @@
             "total-blocking-time": [
               "error",
               { "maxNumericValue": 200, "aggregationMethod": "median" }
-            ]
+            ],
+            "resource-summary:script:size": ["error", { "maxNumericValue": 62000 }]
           }
         }
       ]

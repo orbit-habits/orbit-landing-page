@@ -24,7 +24,7 @@ ${platforms}
 
 ## Pricing
 
-Free includes habits, subhabits, goals, streaks, Orbit Wrapped, and 5 AI messages a day. Pro offers 250 AI messages a week, Google Calendar sync, periodic retrospectives, and proactive check ins.
+Free includes habits, subhabits, goals, streaks, Orbit Wrapped, and 5 AI messages a day. Pro offers 100 AI messages a week, Google Calendar sync, periodic retrospectives, and proactive check ins.
 
 Pro costs US$9.99 per month or US$69.99 per year. A Pro trial starts without a card. Cancel your subscription anytime.
 

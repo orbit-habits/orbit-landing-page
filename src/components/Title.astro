@@ -1,0 +1,19 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import { say, titleMarkup, type TextKey } from "../scripts/text";
+
+interface Props extends HTMLAttributes<"h2"> {
+  name: TextKey;
+  as?: "h1" | "h2";
+}
+
+const { name, as: Tag = "h2", ...attributes } = Astro.props;
+const text = say(name);
+---
+
+<Tag
+  data-t={name}
+  translate={/\bOrbit\b/.test(text) ? "no" : undefined}
+  {...attributes}
+  set:html={titleMarkup(text)}
+/>

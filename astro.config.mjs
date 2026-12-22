@@ -1,6 +1,6 @@
 // @ts-check
 import { readFileSync } from "node:fs";
-import { defineConfig, fontProviders } from "astro/config";
+import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 import { loadEnv } from "vite";
 
@@ -96,34 +96,11 @@ export default defineConfig({
       },
     }),
   ],
-  fonts: [
-    {
-      provider: fontProviders.google(),
-      name: "Geist",
-      cssVariable: "--font-geist",
-      weights: [400, 500, 600],
-      styles: ["normal"],
-      fallbacks: ["system-ui", "sans-serif"],
-    },
-    {
-      provider: fontProviders.google(),
-      name: "Space Grotesk",
-      cssVariable: "--font-space-grotesk",
-      weights: [500, 600],
-      styles: ["normal"],
-      fallbacks: ["system-ui", "sans-serif"],
-    },
-    {
-      provider: fontProviders.google(),
-      name: "Geist Mono",
-      cssVariable: "--font-geist-mono",
-      weights: [400, 500],
-      styles: ["normal"],
-      fallbacks: ["ui-monospace", "monospace"],
-    },
-  ],
   vite: {
     build: { assetsInlineLimit: 0 },
+    /* The source modules of three lose more unused code than its bundle, 45 KB to 32 KB compressed:
+       https://github.com/mrdoob/three.js/blob/r187/src/Three.Core.js */
+    resolve: { alias: [{ find: /^three$/, replacement: "three/src/Three.Core.js" }] },
     plugins: [tailwindcss(), preloadPlugin, appStoreEnvPlugin],
   },
 });

@@ -1,154 +1,203 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { stylesheetRules } from "../../tools/lib/stylesheet-rules.mjs";
 
-const css = await readFile("src/styles/global.css", "utf8");
-const tokens = new Map(
-  [...css.slice(0, css.indexOf("@utility")).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [
-    m[1],
-    m[2],
-  ]),
-);
+const css = readFileSync("src/styles/global.css", "utf8");
+const rules = stylesheetRules(css);
+function scope(selector) {
+  const { declarations } = rules.find((rule) => rule.selector.split(/,\s*/).includes(selector));
+  return Object.fromEntries(
+    [...declarations.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]),
+  );
+}
+const root = scope(":root");
+const dark = scope(".dark");
+const light = scope(".light");
+const sources = readdirSync("src", { recursive: true })
+  .filter((path) => /\.(?:astro|css|ts|js)$/.test(path))
+  .map((path) => [`src/${path}`, readFileSync(`src/${path}`, "utf8")]);
 
-test("landing mirrors the dark canon and separates accent fill from text", () => {
+const channels = (hex) => hex.match(/[\da-f]{2}/gi).map((part) => parseInt(part, 16));
+function luminance(hex) {
+  const [r, g, b] = channels(hex).map((channel) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return r * 0.2126 + g * 0.7152 + b * 0.0722;
+}
+function contrast(one, other) {
+  const [high, low] = [luminance(one), luminance(other)].sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+}
+
+test("the landing keeps the canon of the brand fill and of the fonts", () => {
   for (const [name, value] of Object.entries({
-    "--color-bg": "#09090b",
     "--color-primary": "#c4530f",
-    "--color-primary-soft": "#c85716",
     "--color-primary-hover": "#b74e12",
     "--color-primary-pressed": "#a24716",
     "--primary-rgb": "196, 83, 15",
-    "--color-fg-1": "#f4f4f6",
-    "--color-fg-2": "#c9c9cc",
-    "--color-fg-3": "#8f8f93",
-    "--color-fg-4": "#5d5d60",
-    "--color-track-empty": "#8b8b8e",
-    "--color-border-control": "#6e6e72",
-    "--color-primary-text": "#ed773e",
-    "--color-status-empty": "var(--color-track-empty)",
-    "--radius-sheet": "28px",
-    "--font-sans": "var(--font-geist)",
-    "--font-display": "var(--font-space-grotesk)",
-    "--font-mono": "var(--font-geist-mono)",
-  })) {
-    assert.equal(tokens.get(name), value, name);
+  }))
+    assert.equal(root[name], value, name);
+  const fonts = readFileSync(new URL("./fonts.css", import.meta.url), "utf8");
+  for (const [name, family, file] of [
+    ["--ui", "Geist", "geist-latin"],
+    ["--display", "Space Grotesk", "space-grotesk-latin"],
+    ["--mono", "Geist Mono", "geist-mono-latin"],
+  ]) {
+    assert.ok(root[name].startsWith(`"${family}", "${family} Fallback",`), name);
+    assert.match(
+      fonts,
+      new RegExp(
+        `font-family: "${family}";\\s+src: url\\("\\.\\./assets/fonts/${file}\\.woff2"\\)`,
+      ),
+    );
+    assert.ok(fonts.includes(`font-family: "${family} Fallback";`), name);
   }
 });
 
-test("all shipping sources are free of retired decoration tokens", async () => {
-  const retired = ["gradient" + "-header", "primary" + "-glow"];
-  for (const entry of await readdir("src", { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || !/\.(astro|css|ts)$/.test(entry.name)) continue;
-    const path = join(entry.parentPath, entry.name);
-    const source = await readFile(path, "utf8");
-    for (const name of retired) assert.ok(!source.includes(name), `${path}: ${name}`);
-  }
+test("the dark sections and the phones take the dark tokens, and the light sections the light ones", () => {
+  assert.deepEqual(dark, {
+    "--bg": "#09090b",
+    "--under": "#09090b",
+    "--c1": "#131315",
+    "--field": "#171719",
+    "--well": "#1c1c1e",
+    "--raise": "#262628",
+    "--line": "rgba(255, 255, 255, 0.08)",
+    "--line2": "rgba(255, 255, 255, 0.16)",
+    "--edge": "#6e6e72",
+    "--fg": "#f4f4f6",
+    "--fg2": "#c9c9cc",
+    "--fg3": "#8f8f93",
+    "--none": "#8b8b8e",
+    "--accent": "#ed773e",
+    "--pick": "rgba(var(--primary-rgb), 0.32)",
+    "--hover": "#28282a",
+  });
+  assert.deepEqual(light, {
+    "--bg": "#fafafa",
+    "--under": "#fafafa",
+    "--c1": "#ffffff",
+    "--field": "#ffffff",
+    "--well": "#f0f0f1",
+    "--raise": "#ffffff",
+    "--line": "rgba(9, 9, 11, 0.08)",
+    "--line2": "rgba(9, 9, 11, 0.16)",
+    "--edge": "#89898d",
+    "--fg": "#1a1a1d",
+    "--fg2": "#424247",
+    "--fg3": "#68686d",
+    "--none": "#7e7e82",
+    "--accent": "var(--color-primary)",
+    "--pick": "rgba(var(--primary-rgb), 0.18)",
+    "--hover": "#e4e4e4",
+  });
+  assert.deepEqual(scope(".device"), dark);
+  const declared = (selector) =>
+    rules
+      .filter((rule) => rule.selector.split(/,\s*/).includes(selector))
+      .map((rule) => rule.declarations);
+  assert.match(declared(".dark").join(), /color-scheme:\s*only dark/);
+  assert.match(declared(".light").join(), /color-scheme:\s*only light/);
+  assert.match(declared("html").join(), /color-scheme:\s*dark only/);
+  assert.match(declared("html").join(), /background:\s*#09090b/);
 });
 
-test("every colour token the landing styles read is one global.css defines", async () => {
-  const landing = await readFile("src/styles/landing.css", "utf8");
-  const defined = new Set([...css.matchAll(/(--color-[\w-]+)\s*:/g)].map((match) => match[1]));
-  const lines = landing.split("\n");
-  const undefinedTokens = lines.flatMap((line, index) =>
-    [...line.matchAll(/var\(\s*(--color-[\w-]+)/g)]
-      .filter((match) => !defined.has(match[1]))
-      .map((match) => `landing.css:${index + 1} ${match[1]}`),
-  );
-  assert.deepEqual(undefinedTokens, []);
+test("the text of each ground keeps AA contrast on every surface that holds text", () => {
+  for (const [name, tokens] of Object.entries({ dark, light })) {
+    for (const surface of ["--bg", "--c1", "--field", "--well"]) {
+      for (const text of ["--fg", "--fg2", "--fg3"]) {
+        const ratio = contrast(tokens[text], tokens[surface]);
+        assert.ok(ratio >= 4.5, `${name} ${text} on ${surface}: ${ratio.toFixed(2)}:1`);
+      }
+      const ratio = contrast(tokens["--edge"], tokens[surface]);
+      if (["--bg", "--field"].includes(surface))
+        assert.ok(ratio >= 3, `${name} the edge of a control on ${surface}: ${ratio.toFixed(2)}:1`);
+    }
+  }
+  for (const [accent, ground] of [
+    [dark["--accent"], dark["--bg"]],
+    [root["--color-primary"], light["--bg"]],
+  ])
+    assert.ok(contrast(accent, ground) >= 3, "the second line of a title is large text");
 });
 
 test("primary labels keep AA contrast in rest, hover and pressed states", () => {
-  function luminance(hex) {
-    const channels = hex
-      .slice(1)
-      .match(/../g)
-      .map((part) => {
-        const value = parseInt(part, 16) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  }
-  const label = luminance(tokens.get("--color-fg-on-primary"));
+  const page = stylesheetRules(readFileSync("src/styles/page.css", "utf8"));
+  const pill = page.find(({ selector }) => selector === ".pill").declarations;
+  assert.match(pill, /background:\s*var\(--color-primary\)/);
+  assert.match(pill, /(?:^|\s)color:\s*#fff;/);
   for (const name of ["--color-primary", "--color-primary-hover", "--color-primary-pressed"]) {
-    const fill = tokens.get(name);
-    assert.ok(fill, name);
-    const contrast = (label + 0.05) / (luminance(fill) + 0.05);
-    assert.ok(contrast >= 4.5, `${name}: ${contrast.toFixed(2)}:1`);
+    const ratio = contrast("#ffffff", root[name]);
+    assert.ok(ratio >= 4.5, `${name}: ${ratio.toFixed(2)}:1`);
   }
 });
 
-const lightScope = Object.fromEntries(
-  [
-    ...(css.match(/\.phone-light\s*\{([^}]*)\}/)?.[1] ?? "").matchAll(/(--[\w-]+):\s*([^;]+);/g),
-  ].map((m) => [m[1], m[2].trim()]),
-);
-const normalizeValue = (value) =>
-  value
-    .toLowerCase()
-    .replace(/\s+/g, "")
-    .replace(/(\d+\.\d+)/g, (number) => String(Number(number)));
-
-test("the hero phone screens take the light tokens and the page stays dark", () => {
-  for (const [name, value] of Object.entries({
-    "--color-bg": "#fafafa",
-    "--color-bg-card": "#ffffff",
-    "--color-bg-well": "rgba(9, 9, 11, 0.04)",
-    "--color-bg-hover": "rgba(9, 9, 11, 0.11)",
-    "--color-hairline": "rgba(9, 9, 11, 0.08)",
-    "--color-border-control": "#89898d",
-    "--color-hairline-strong": "rgba(9, 9, 11, 0.16)",
-    "--color-fg-1": "#1a1a1d",
-    "--color-fg-2": "#424247",
-    "--color-fg-3": "#68686d",
-    "--color-fg-4": "#89898d",
-    "--color-track-empty": "#7e7e82",
-    "--color-primary": "#c4530f",
-    "--color-primary-soft": "#c15109",
-    "--color-primary-text": "#a63a00",
-    "--color-primary-dim": "#f4ddd3",
-    "--color-status-overdue": "#7d5700",
-    "--color-status-bad": "#e7000b",
-    "--color-status-bad-text": "#c00000",
-    "--color-status-done": "var(--color-fg-1)",
-    "--color-status-empty": "var(--color-track-empty)",
-    "--color-status-frozen": "var(--color-fg-2)",
-  })) {
-    assert.equal(lightScope[name], value, name);
-  }
-  assert.equal(tokens.get("--color-bg"), "#09090b");
-  assert.match(css, /html\s*\{\s*color-scheme:\s*dark;/);
-  assert.doesNotMatch(css, /body\s*\{[^}]*phone-light/);
+test("all shipping sources are free of retired decoration tokens", () => {
+  const retired = ["gradient" + "-header", "primary" + "-glow"];
+  for (const [path, source] of sources)
+    for (const name of retired) assert.ok(!source.includes(name), `${path}: ${name}`);
 });
 
-test("every light value matches the Light mode list of DESIGN.md when the app repository sits beside this one", (t) => {
-  const path = ["../orbit-ui-mobile/DESIGN.md", "../../../orbit-ui-mobile/DESIGN.md"].find(
-    existsSync,
+test("every token that the site reads is one that the site defines", () => {
+  const fonts = readFileSync("astro.config.mjs", "utf8");
+  const defined = new Set([...fonts.matchAll(/"(--font-[\w-]+)"/g)].map(([, name]) => name));
+  for (const [, source] of sources)
+    for (const [, name] of source.matchAll(/["'\s;{](--[\w-]+)["']?\s*[:,]/g)) defined.add(name);
+  const missing = sources.flatMap(([path, source]) =>
+    [...source.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)]
+      .filter(([, name]) => !defined.has(name))
+      .map(([, name]) => `${path}: ${name}`),
   );
-  if (!path) return t.skip("DESIGN.md is not beside this repository");
+  assert.deepEqual(missing, []);
+});
+
+const CANON = {
+  "--bg": "--bg",
+  "--c1": "--bg-card",
+  "--field": "--bg-field",
+  "--well": "--bg-well",
+  "--raise": "--bg-elev-2",
+  "--line": "--hairline",
+  "--line2": "--hairline-strong",
+  "--edge": "--border-control",
+  "--fg": "--fg-1",
+  "--fg2": "--fg-2",
+  "--fg3": "--fg-3",
+  "--none": "--track-empty",
+};
+
+test("every value matches DESIGN.md when the app repository sits beside this one", (t) => {
+  const path = "../orbit-ui-mobile/DESIGN.md";
+  if (!existsSync(path)) return t.skip("DESIGN.md is not beside this repository");
   const design = readFileSync(path, "utf8");
-  const section = design.slice(design.indexOf("### Light mode"));
-  const block = section.slice(
-    section.indexOf("```") + 3,
-    section.indexOf("```", section.indexOf("```") + 3),
-  );
-  const listed = new Map(
-    [...block.matchAll(/(--[\w-]+)\s+(#[0-9A-Fa-f]{6}\b|rgba\([^)]*\))/g)].map((m) => [m[1], m[2]]),
-  );
-  assert.ok(listed.size > 20, "the Light mode list was parsed");
-  for (const [name, value] of Object.entries(lightScope)) {
-    if (value.startsWith("var(")) continue;
-    const source = listed.get(name.replace("--color-", "--"));
-    assert.ok(source, `${name} is listed in DESIGN.md`);
-    assert.equal(normalizeValue(value), normalizeValue(source), name);
-  }
-  const defined = [...css.slice(0, css.indexOf("@utility")).matchAll(/(--color-[\w-]+):/g)].map(
-    (m) => m[1],
-  );
-  for (const [name] of listed) {
-    const mirror = name.replace("--", "--color-");
-    if (defined.includes(mirror) && !["--color-bg-hover-opaque"].includes(mirror))
-      assert.ok(mirror in lightScope, `${mirror} is in the light scope`);
+  for (const [heading, tokens] of [
+    ["### Dark mode", dark],
+    ["### Light mode", light],
+  ]) {
+    const [, block] = design.slice(design.indexOf(heading)).split("```");
+    const listed = new Map(
+      [...block.matchAll(/(--[\w-]+)\s+(#[0-9A-Fa-f]{6}\b|rgba\([^)]*\))/g)].map((m) => [
+        m[1],
+        m[2],
+      ]),
+    );
+    assert.ok(listed.size > 20, `${heading} was parsed`);
+    const solid = (value) => {
+      if (value.startsWith("#")) return channels(value);
+      const [r, g, b, alpha] = value.match(/[\d.]+/g).map(Number);
+      return [r, g, b].map((part, i) => part * alpha + channels(tokens["--bg"])[i] * (1 - alpha));
+    };
+    for (const [own, canon] of Object.entries(CANON)) {
+      const source = listed.get(canon);
+      assert.ok(source, `${canon} is listed under ${heading}`);
+      solid(tokens[own]).forEach((part, i) =>
+        assert.ok(
+          Math.abs(part - solid(source)[i]) <= 1,
+          `${heading} ${own} ${tokens[own]} is not ${canon} ${source}`,
+        ),
+      );
+    }
   }
 });

@@ -1,16 +1,11 @@
 export {};
 
 const section = document.getElementById("ios");
-const email = document.getElementById("waitlist-email");
+const email = document.getElementById("email");
 
 function focusWaitlist() {
   if (window.location.hash !== "#ios") return;
-  if (section) {
-    import("./programmatic-scroll").then(
-      ({ scrollToElement }) => scrollToElement(section),
-      () => section.scrollIntoView(),
-    );
-  }
+  section?.scrollIntoView();
   email?.focus({ preventScroll: true });
 }
 
