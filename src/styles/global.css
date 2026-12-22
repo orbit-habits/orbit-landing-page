@@ -70,7 +70,7 @@ body {
   margin: 0;
   background: #09090b;
   color: #f4f4f6;
-  font: 400 17px/1.55 var(--ui);
+  font: 400 16px/1.5 var(--ui);
   overflow-x: clip;
 }
 h1,
@@ -90,13 +90,13 @@ h2 {
   text-wrap: balance;
 }
 h1 {
-  font-size: clamp(43px, min(6.3vw, 10.6svh), 92px);
+  font-size: clamp(31px, min(4.6vw, 7.9svh), 66px);
 }
 h2 {
-  font-size: clamp(39px, 5.3vw, 78px);
+  font-size: clamp(29px, 3.8vw, 54px);
 }
 .huge {
-  font-size: clamp(46px, min(8.6vw, 15svh), 132px);
+  font-size: clamp(35px, min(6vw, 10.5svh), 92px);
   line-height: 0.95;
 }
 h1 > span,

@@ -40,7 +40,7 @@ function ice() {
 
 export const streak = {
   still: 7.4,
-  unit: (w, h) => Math.min(h / 6.1, Math.max(w / 17, 38)),
+  unit: (w, h) => Math.min(h / 6.1, Math.max(w / 21.5, 31)),
   density: 1.75,
   act(stage) {
     const orbit = stage.orbit();

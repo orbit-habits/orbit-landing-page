@@ -4,7 +4,7 @@ import { calm, css, find, flag } from "../stage.js";
 
 export const phones = {
   still: 7.4,
-  unit: (w) => clamp(w / 21, 38, 62),
+  unit: (w) => clamp(w / 27, 30, 48),
   act(stage) {
     const orbit = stage.orbit();
     return (t) => {
