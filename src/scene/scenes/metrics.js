@@ -5,7 +5,7 @@ import { calm, css, find } from "../stage.js";
 
 export const metrics = {
   still: 6.6,
-  unit: (w) => clamp(w / 21.5, 27, 65),
+  unit: (w) => clamp(w / 30, 22, 46),
   act(stage) {
     const orbit = stage.orbit();
     return (t) => {

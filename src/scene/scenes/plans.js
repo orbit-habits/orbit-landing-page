@@ -109,10 +109,10 @@ export const plans = {
         stage.put(g, {
           at: stage.shy([
             at[0] * 0.75 + q.at[0],
-            y + 0.32 + 1.1 * open + q.at[1] + 0.06 * Math.sin(t * 2 + i),
+            y + 0.55 + 1.1 * open + q.at[1] + 0.06 * Math.sin(t * 2 + i),
             q.at[2],
           ]),
-          scale: 1.35 * depthScale(q.depth),
+          scale: 0.95 * depthScale(q.depth),
           yaw: q.yaw,
           roll: q.roll,
         });

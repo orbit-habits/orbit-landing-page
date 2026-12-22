@@ -77,7 +77,7 @@ function house() {
 
 export const breakdown = {
   still: 2.75,
-  unit: (w) => clamp(w / 24, 32, 57),
+  unit: (w) => clamp(w / 30, 25, 46),
   act(stage) {
     const orbit = stage.orbit();
     const slices = house();

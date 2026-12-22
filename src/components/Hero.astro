@@ -19,37 +19,39 @@ const downloadLabels = [
 ---
 
 <section id="hero" class="shot dark hero">
-  <canvas id="c-hero" role="img" {...label("hero.scene")}></canvas>
-  <Title as="h1" name="hero.title" />
-  <div class="write say" id="say">
-    <Text name="composer" id="typed" /><button type="button" id="send" {...label("hero.send")}
-      ><Fragment set:html={icon("up", 18, 2.4)} /></button
-    >
+  <div class="first">
+    <canvas id="c-hero" role="img" {...label("hero.scene")}></canvas>
+    <Title as="h1" name="hero.title" />
+    <div class="write say" id="say">
+      <Text name="composer" id="typed" /><button type="button" id="send" {...label("hero.send")}
+        ><Fragment set:html={icon("up", 16, 2.4)} /></button
+      >
+    </div>
+    <Text as="p" name="hero.subtitle" class="lead" />
+    <div class="actions">
+      <Text
+        as="a"
+        name="header.cta"
+        class="pill"
+        href={appUrl}
+        data-app-entry
+        data-analytics-event="hero_app_cta_clicked"
+        data-analytics-surface="hero"
+      />
+      <a class="pill line" id="hero-download" href="#downloads">
+        <Text name="download.label" data-hero-download-label="any" />
+        {
+          downloadLabels.map(({ system, mark, name }) => (
+            <span data-hero-download-label={system} hidden>
+              {mark && <PlatformMark platform={mark} />}
+              <Text name={name} />
+            </span>
+          ))
+        }
+      </a>
+    </div>
+    <Downloads />
   </div>
-  <Text as="p" name="hero.subtitle" class="lead" />
-  <div class="actions">
-    <Text
-      as="a"
-      name="header.cta"
-      class="pill"
-      href={appUrl}
-      data-app-entry
-      data-analytics-event="hero_app_cta_clicked"
-      data-analytics-surface="hero"
-    />
-    <a class="pill line" id="hero-download" href="#downloads">
-      <Text name="download.label" data-hero-download-label="any" />
-      {
-        downloadLabels.map(({ system, mark, name }) => (
-          <span data-hero-download-label={system} hidden>
-            {mark && <PlatformMark platform={mark} />}
-            <Text name={name} />
-          </span>
-        ))
-      }
-    </a>
-  </div>
-  <Downloads />
   <div class="fan">
     <div
       class="phones"

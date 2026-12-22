@@ -25,15 +25,10 @@ const section = (id: string) => (home ? `#${id}` : `/#${id}`);
       data-analytics-event="download_list_opened"
       data-analytics-surface="header_download"
     />
+    <button type="button" id="lang" class="quiet" {...label("language.switch")}
+      ><Text name="language.name" class="short" /><Text name="language.menu" class="long" /></button
+    >
   </nav>
-  <Text
-    as="button"
-    type="button"
-    name="language.name"
-    id="lang"
-    class="quiet"
-    {...label("language.switch")}
-  />
   <Text
     as="a"
     name="header.cta"

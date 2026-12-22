@@ -31,12 +31,12 @@ const act = (front) => (stage) => {
       if (NAMES[i] === "clock") bell = beat;
       const at = [
         mid[0] + p.at[0],
-        mid[1] + p.at[1] + (p.depth > 0 ? -mix(0.24, 1.15, far) * p.depth : 0.1),
+        mid[1] + p.at[1] + (p.depth > 0 ? -mix(0.5, h * 0.2 + 0.4, far) * p.depth : 0.1),
         p.at[2],
       ];
       stage.put(g, {
         at: front ? stage.shy(at, 0.9, 0.35) : at,
-        scale: mine ? mix(1.34, 1.95, far) * mix(0.8, 1, (p.depth + 1) / 2) * (1 + 0.16 * beat) : 0,
+        scale: mine ? mix(0.95, 1.4, far) * mix(0.8, 1, (p.depth + 1) / 2) * (1 + 0.16 * beat) : 0,
         yaw: p.yaw,
         roll: p.roll + (NAMES[i] === "clock" ? 0.12 * Math.sin(t * 46) * beat : 0),
       });
@@ -91,7 +91,7 @@ const sheet = {
   habits: NAMES,
   still: 6.2,
   // Orbit fits between the title and the card, with room for its jump.
-  unit: (w) => clamp(Math.min(w / 21.5, find(CARD).offsetTop / 2.7), 31, 60),
+  unit: (w) => clamp(Math.min(w / 28, find(CARD).offsetTop / 3.2), 24, 46),
 };
 export const calendar = { ...sheet, act: act(true) };
 /** The habits behind the card. The two sheets have one clock. */

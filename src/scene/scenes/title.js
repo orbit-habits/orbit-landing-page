@@ -11,14 +11,14 @@ export const title = {
     const things = NAMES.map((n) => stage.habit(n));
     return (t) => {
       const s = t % 9;
-      const step = Math.min(1.8, (stage.w - 1.9) / 6.9);
+      const step = Math.min(1.8, (stage.w - 2.2) / 6.9);
       things.forEach((g, i) => {
         const x = (i - 2.5 + (i > 2 ? 0.95 : -0.95)) * step;
         const come = bounce(t - 0.15 - i * 0.13, 5);
         const wave = hop(s, 3 + i * 0.12, 0.44) + hop(s, 3.6 + i * 0.12, 0.4) * 0.6;
         stage.put(g, {
           at: stage.shy([x, -stage.h / 2 + 0.72 + come + wave * 0.9, 0]),
-          scale: THING * 0.92,
+          scale: THING * Math.min(0.72, step * 0.52),
           yaw: FACING[NAMES[i]] + wave * 0.5,
           roll: 0.12 * Math.sin(wave * 3) + 0.03 * Math.sin(t * 2 + i),
         });
