@@ -91,7 +91,7 @@ const sheet = {
   habits: NAMES,
   still: 6.2,
   // Orbit fits between the title and the card, with room for its jump.
-  unit: (w) => clamp(Math.min(w / 17, find(CARD).offsetTop / 2.7), 40, 78),
+  unit: (w) => clamp(Math.min(w / 21.5, find(CARD).offsetTop / 2.7), 31, 60),
 };
 export const calendar = { ...sheet, act: act(true) };
 /** The habits behind the card. The two sheets have one clock. */

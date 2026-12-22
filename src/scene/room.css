@@ -5,10 +5,10 @@ canvas.lost {
   display: none;
 }
 :root:is(:not(.scenes), :has(#c-hero.lost)) .hero h1 {
-  margin-top: clamp(112px, 17svh, 168px);
+  margin-top: clamp(92px, 13svh, 128px);
 }
 :root:is(:not(.scenes), :has(#c-title.lost)) .title-shot {
-  padding-top: clamp(76px, min(9vw, 12svh), 140px);
+  padding-top: clamp(60px, min(6.6vw, 9svh), 104px);
 }
 :root:is(:not(.scenes), :has(#c-phones.lost)) .fan {
   padding-top: 56px;
@@ -20,7 +20,7 @@ canvas.lost {
   padding-top: 28px;
 }
 :root:is(:not(.scenes), :has(#c-calendar.lost)) .halo {
-  padding-block: 40px;
+  padding-block: 30px;
 }
 :root:is(:not(.scenes), :has(#c-metrics.lost)) .f-metrics .stage {
   padding-top: 32px;
@@ -36,7 +36,7 @@ canvas.lost {
   display: none;
 }
 :root:is(:not(.scenes), :has(#c-streak.lost)) .f-streak {
-  padding-bottom: clamp(76px, min(9vw, 12svh), 140px);
+  padding-bottom: clamp(60px, min(6.6vw, 9svh), 104px);
 }
 :root:is(:not(.scenes), :has(#c-goal.lost)) .f-goal .stage {
   padding-top: 32px;
@@ -52,7 +52,7 @@ canvas.lost {
   justify-content: center;
 }
 :root:is(:not(.scenes), :has(#c-final.lost)) .final {
-  padding-top: clamp(76px, min(9vw, 12svh), 140px);
+  padding-top: clamp(60px, min(6.6vw, 9svh), 104px);
 }
 /* The scene moves the thumb of the switch. Without it, the chosen plan has its own ground. */
 :root:is(:not(.scenes), :has(#c-plans.lost)) #thumb {
