@@ -22,6 +22,10 @@ const SCENES = {
   "c-lost": () => import("./scenes/lost.js").then((m) => m.lost),
   "c-done": () => import("./scenes/done.js").then((m) => m.done),
 };
+/** The files of the shapes. The first scene needs all of them. */
+const SHAPES = Object.values(
+  import.meta.glob("./things/*.bin", { query: "?url", import: "default", eager: true }),
+);
 /** How far from the screen a scene is made, in screens. */
 const REACH = "100% 0px";
 const root = document.documentElement;
@@ -77,11 +81,28 @@ async function work(Stage) {
 }
 
 async function begin() {
-  // The files of the first scene come as soon as the words are painted. The page waits to be quiet only before it runs them.
+  // The files of the code of the first scene come with the picture. The shapes come after the picture, and the page waits to be quiet only before it runs them.
   await painted();
+  const still = document.querySelector("#c-hero")?.parentElement.querySelector(".still img");
   const stage = import("./stage.js");
-  if (canvases.some(({ id }) => id === "c-hero"))
+  if (still)
     SCENES["c-hero"]().catch((error) => console.warn("The first scene did not load", error));
+  if (still && !still.complete)
+    await new Promise((done) => {
+      still.addEventListener("load", done, { once: true });
+      still.addEventListener("error", done, { once: true });
+    });
+  if (still) {
+    for (const href of SHAPES)
+      document.head.append(
+        Object.assign(document.createElement("link"), {
+          rel: "preload",
+          as: "fetch",
+          crossOrigin: "anonymous",
+          href,
+        }),
+      );
+  }
   await quiet();
   const { Stage, stages } = await stage;
   const ask = (canvas) => {
