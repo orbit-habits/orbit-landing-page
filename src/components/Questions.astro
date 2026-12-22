@@ -1,0 +1,35 @@
+---
+import Said from "./Said.astro";
+import Text from "./Text.astro";
+import Title from "./Title.astro";
+import { appStoreUrl } from "../config/app-store";
+
+const questions = ["what", "approval", "miss", "plans", "platforms"] as const;
+---
+
+<section id="faq" class="shot dark faq" aria-labelledby="faq-title">
+  <div class="in duo">
+    <div class="col">
+      <canvas id="c-faq" aria-hidden="true"></canvas>
+      <Said name="orbit.faq" />
+      <Title name="faq.title" id="faq-title" />
+    </div>
+    <div class="list" id="questions">
+      {
+        questions.map((key) => (
+          <details name="questions" data-key={key}>
+            <Text as="summary" name={`faq.${key}.q`} />
+            <p>
+              <Text
+                name={key === "platforms" && appStoreUrl ? "faq.platforms.aStore" : `faq.${key}.a`}
+              />
+              {key === "platforms" && !appStoreUrl && (
+                <Text as="a" name="hero.ios" href="#ios" data-ios-trigger />
+              )}
+            </p>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>

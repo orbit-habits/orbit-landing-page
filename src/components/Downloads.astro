@@ -1,0 +1,76 @@
+---
+import PlatformMark from "./PlatformMark.astro";
+import Text from "./Text.astro";
+import { appStoreUrl } from "../config/app-store";
+import { desktopDownloads, googlePlayUrl } from "../config/links";
+import { label } from "../i18n/attributes";
+import { icon } from "../scripts/icons";
+
+const marks = { mac: "apple", windows: "windows" } as const;
+---
+
+<div id="downloads" class="downloads">
+  <button
+    type="button"
+    id="downloads-toggle"
+    class="quiet"
+    aria-expanded="false"
+    aria-controls="downloads-panel"
+    data-analytics-event="download_list_opened"
+    data-analytics-surface="hero_all_downloads"
+    ><Text name="hero.downloads" /><Fragment set:html={icon("down", 16)} /></button
+  >
+  <div id="downloads-panel" class="panel" role="region" {...label("hero.downloads")} hidden>
+    <div id="downloads-list">
+      {
+        desktopDownloads.map(({ id, system, architecture, copy, url }) => (
+          <a
+            href={url}
+            data-desktop-download={id}
+            data-desktop-system={system}
+            data-desktop-architecture={architecture}
+            data-analytics-event="desktop_download_clicked"
+            data-analytics-surface={`footer_${system}_${architecture}`}
+          >
+            <PlatformMark platform={marks[system]} />
+            <Text name={copy} />
+          </a>
+        ))
+      }
+      <a
+        href={googlePlayUrl}
+        data-download-target="android"
+        data-analytics-event="android_install_clicked"
+        data-analytics-surface="footer"
+        ><PlatformMark platform="play" /><Text name="footer.android" /></a
+      >
+      {
+        appStoreUrl ? (
+          <a
+            href={appStoreUrl}
+            data-download-target="iphone"
+            data-analytics-event="ios_install_clicked"
+            data-analytics-surface="footer"
+          >
+            <PlatformMark platform="apple" />
+            <Text name="download.appStore" />
+          </a>
+        ) : (
+          <a href="#ios" data-ios-trigger data-download-target="iphone">
+            <PlatformMark platform="apple" />
+            <Text name="hero.ios" />
+          </a>
+        )
+      }
+    </div>
+    <a
+      class="qr"
+      href={googlePlayUrl}
+      data-analytics-event="android_install_clicked"
+      data-analytics-surface="footer_qr"
+      ><img src="/orbit-install-qr.svg" width="148" height="148" alt="" loading="lazy" /><Text
+        name="footer.android"
+      /></a
+    >
+  </div>
+</div>

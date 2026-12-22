@@ -1,0 +1,74 @@
+---
+import Said from "./Said.astro";
+import Text from "./Text.astro";
+import Title from "./Title.astro";
+import { appUrl } from "../config/links";
+import { label } from "../i18n/attributes";
+---
+
+<section id="pricing" class="shot dark plans" aria-labelledby="pricing-title">
+  <div class="in mid">
+    <Said name="orbit.pricing" />
+    <Title name="pricing.title" id="pricing-title" />
+    <div class="stage ride">
+      <canvas id="c-plans" aria-hidden="true"></canvas>
+      <div class="switch" role="radiogroup" {...label("nav.pricing")}>
+        <i id="thumb"></i>
+        <button
+          type="button"
+          role="radio"
+          aria-checked="true"
+          data-period="year"
+          {...label("price.annualLabel")}
+          ><Text name="pricing.annual" />&#32;<Text as="em" name="price.saving" /></button
+        >
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-period="month"
+          ><Text name="pricing.monthly" /></button
+        >
+      </div>
+    </div>
+    <div class="pair">
+      <article class="plan" id="plan-free">
+        <Text as="h3" name="plan.free" />
+        <Text as="p" name="pricing.free.body" />
+        <p class="price"><Text as="b" name="price.free" /><small>&nbsp;</small></p>
+        <ul>
+          <Text as="li" name="pricing.free.ai" />
+          <Text as="li" name="pricing.habits" />
+          <Text as="li" name="pricing.review" />
+        </ul>
+        <Text
+          as="a"
+          name="action.start"
+          class="pill line"
+          href={appUrl}
+          data-app-entry
+          data-analytics-event="pricing_free_cta_clicked"
+          data-analytics-surface="pricing_free"
+        />
+      </article>
+      <article class="plan pro" id="plan-pro">
+        <h3><span translate="no">Pro</span>&#32;<Text as="em" name="pricing.recommended" /></h3>
+        <Text as="p" name="pricing.pro.body" />
+        <p class="price" aria-live="polite">
+          <Text as="b" name="price.year" id="price" /><Text as="small" name="bill.year" id="bill" />
+          <noscript>&#32;<Text as="small" name="bill.month" /></noscript>
+        </p>
+        <ul>
+          <Text as="li" name="pricing.pro.ai" />
+          <Text as="li" name="pricing.pro.adjust" />
+          <Text as="li" name="pricing.pro.calendar" />
+        </ul>
+        <Text
+          as="a"
+          name="pricing.pro.cta"
+          class="pill white"
+          href={`${appUrl}/upgrade`}
+          data-app-entry
+          data-analytics-event="pricing_pro_cta_clicked"
+          data-analytics-surface="pricing_pro"
+        />
+      </article>
+    </div>
+  </div>
+</section>

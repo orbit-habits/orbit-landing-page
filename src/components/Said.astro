@@ -1,0 +1,14 @@
+---
+import Text from "./Text.astro";
+import type { TextKey } from "../scripts/text";
+
+interface Props {
+  name: TextKey;
+}
+
+const { name } = Astro.props;
+---
+
+<p class="line-said">
+  <span class="unseen" translate="no">Orbit:&#32;</span><Text name={name} /><slot />
+</p>

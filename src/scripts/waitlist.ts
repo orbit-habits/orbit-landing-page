@@ -1,10 +1,9 @@
-import { translations, type TranslationKey } from "../i18n/translations";
-import { getLang } from "./i18n";
+import { talk } from "./page-signals";
+import { page, say, type TextKey } from "./text";
 
-const form = document.getElementById("waitlist-form") as HTMLFormElement | null;
-const emailInput = document.getElementById("waitlist-email") as HTMLInputElement | null;
-const submitButton = document.getElementById("waitlist-submit") as HTMLButtonElement | null;
-const submitLabel = document.getElementById("waitlist-submit-label");
+const form = document.getElementById("waitlist") as HTMLFormElement | null;
+const emailInput = document.getElementById("email") as HTMLInputElement | null;
+const submitButton = document.getElementById("waitlist-send") as HTMLButtonElement | null;
 const status = document.getElementById("waitlist-status");
 const turnstileContainer = document.getElementById("waitlist-turnstile");
 
@@ -34,7 +33,6 @@ const ERROR_RETRYABLE: Record<string, boolean> = {
 const RETRYABLE_ERROR_PREFIXES = ["300", "600"];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type Strings = Record<TranslationKey, string>;
 type StatusKind = "success" | "challenge-error" | "submission-error";
 
 interface Turnstile {
@@ -42,7 +40,7 @@ interface Turnstile {
     container: HTMLElement,
     options: {
       sitekey: string;
-      theme: "dark";
+      theme: "light";
       size: "flexible" | "compact";
       retry: "auto";
       "retry-interval": number;
@@ -81,34 +79,32 @@ let widgetStopped = false;
 let widgetGeneration = 0;
 let widgetConfiguration: ReturnType<typeof getWidgetConfiguration> | null = null;
 
-function setStatus(message: string, kind: StatusKind) {
+function setStatus(key: TextKey | undefined, kind: StatusKind) {
   if (!status) return;
   statusKind = kind;
-  if (status.textContent !== message) status.textContent = message;
-  status.style.color = kind === "success" ? "var(--color-fg-1)" : "var(--color-status-bad)";
   status.dataset.kind = kind;
+  if (key) status.dataset.t = key;
+  else delete status.dataset.t;
+  const message = key ? say(key) : "";
+  if (status.textContent !== message) status.textContent = message;
 }
 
-function updateSubmitButton(strings: Strings) {
+function updateSubmitButton() {
   if (!submitButton) return;
-  submitButton.disabled = submitting || !turnstileToken;
-  if (submitLabel)
-    submitLabel.textContent = submitting ? strings["ios.submitting"] : strings["ios.button"];
+  submitButton.disabled = submitting;
+  submitButton.dataset.t = submitting ? "ios.submitting" : "ios.button";
+  submitButton.textContent = say(submitButton.dataset.t as TextKey);
 }
 
-function resetChallenge(strings: Strings) {
+function resetChallenge() {
   turnstileToken = "";
-  updateSubmitButton(strings);
   if (!widgetStopped && turnstileWidgetId && window.turnstile)
     window.turnstile.reset(turnstileWidgetId);
 }
 
 function handleChallengeFailure() {
-  const strings = translations[getLang()];
-  setStatus(strings["ios.challengeFailed"], "challenge-error");
+  setStatus("ios.challengeFailed", "challenge-error");
   turnstileToken = "";
-  updateSubmitButton(strings);
-  return true;
 }
 
 function isEmailValidationFailure(payload: unknown): boolean {
@@ -186,14 +182,13 @@ function getWidgetConfiguration() {
     turnstileContainer?.getBoundingClientRect().width || form?.getBoundingClientRect().width || 0;
   return {
     size: width < 300 ? ("compact" as const) : ("flexible" as const),
-    language: getLang() === "pt-BR" ? "pt-br" : "en",
+    language: page.lang === "pt-BR" ? "pt-br" : "en",
   };
 }
 
 function stopWidget() {
   widgetStopped = true;
   turnstileToken = "";
-  updateSubmitButton(translations[getLang()]);
   queueMicrotask(() => {
     if (turnstileWidgetId && window.turnstile) {
       const id = turnstileWidgetId;
@@ -221,15 +216,13 @@ function widgetCallbacks(generation: number) {
       if (!isCurrent()) return;
       turnstileToken = token;
       widgetFailures = 0;
-      if (statusKind === "challenge-error") setStatus("", "success");
-      updateSubmitButton(translations[getLang()]);
+      if (statusKind === "challenge-error") setStatus(undefined, "success");
     },
     "error-callback": (code: string) => (isCurrent() ? handleWidgetError(code) : true),
     "expired-callback": () => {
       if (!isCurrent()) return;
       if (import.meta.env.DEV) console.error("[Turnstile] expired-callback");
       turnstileToken = "";
-      updateSubmitButton(translations[getLang()]);
     },
     "timeout-callback": () => {
       if (!isCurrent()) return;
@@ -258,7 +251,7 @@ function initializeTurnstile(allowRetry = false): Promise<void> {
       renderAttempts++;
       turnstileWidgetId = turnstile.render(turnstileContainer, {
         sitekey: TURNSTILE_SITE_KEY,
-        theme: "dark",
+        theme: "light",
         ...widgetConfiguration,
         retry: "auto",
         "retry-interval": WIDGET_RETRY_INTERVAL_MS,
@@ -288,22 +281,53 @@ function refreshWidgetConfiguration() {
     return;
   widgetGeneration++;
   turnstileToken = "";
-  updateSubmitButton(translations[getLang()]);
   const id = turnstileWidgetId;
   turnstileWidgetId = null;
   window.turnstile.remove(id);
   void initializeTurnstile();
 }
 
+function refuse(key: TextKey, kind: StatusKind) {
+  setStatus(key, kind);
+  talk.dispatchEvent(new CustomEvent("wrong"));
+}
+
+function failureOf(payload: unknown): [TextKey, StatusKind] {
+  if (isEmailValidationFailure(payload)) return ["ios.invalidEmail", "submission-error"];
+  if (isChallengeFailure(payload)) return ["ios.challengeFailed", "challenge-error"];
+  return ["ios.error", "submission-error"];
+}
+
+async function send(email: string) {
+  submitting = true;
+  updateSubmitButton();
+  setStatus(undefined, "success");
+  try {
+    const response = await fetch(`${API_URL}/api/waitlist`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, language: page.lang, turnstileToken }),
+    });
+    if (response.ok) {
+      form?.reset();
+      setStatus("ios.success", "success");
+      talk.dispatchEvent(new CustomEvent("sent"));
+    } else {
+      refuse(...failureOf(response.status === 400 ? await response.json() : undefined));
+    }
+  } catch {
+    refuse("ios.error", "submission-error");
+  } finally {
+    submitting = false;
+    updateSubmitButton();
+    resetChallenge();
+  }
+}
+
 if (form && emailInput && submitButton && status) {
-  const startChallenge = () => void initializeTurnstile();
-  emailInput.addEventListener("focus", startChallenge);
-  emailInput.addEventListener("input", () => {
-    updateSubmitButton(translations[getLang()]);
-    void initializeTurnstile(true);
-  });
-  updateSubmitButton(translations[getLang()]);
-  if (!TURNSTILE_SITE_KEY) handleChallengeFailure();
+  emailInput.addEventListener("focus", () => void initializeTurnstile());
+  emailInput.addEventListener("input", () => void initializeTurnstile(true));
+  updateSubmitButton();
   window.addEventListener("orbit:language-changed", refreshWidgetConfiguration);
   window.addEventListener("resize", refreshWidgetConfiguration);
   window.addEventListener("orientationchange", refreshWidgetConfiguration);
@@ -311,60 +335,20 @@ if (form && emailInput && submitButton && status) {
     new ResizeObserver(refreshWidgetConfiguration).observe(turnstileContainer);
   }
 
-  form.addEventListener("submit", async (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const language = getLang();
-    const strings = translations[language];
+    if (submitting) return;
     const email = emailInput.value.trim();
-
-    if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
-      setStatus(strings["ios.invalidEmail"], "submission-error");
+    const valid = email.length <= 254 && EMAIL_PATTERN.test(email);
+    emailInput.setAttribute("aria-invalid", String(!valid));
+    if (!valid) {
       emailInput.focus();
-      return;
-    }
-
-    if (!turnstileToken) {
-      handleChallengeFailure();
-      return;
-    }
-
-    submitting = true;
-    updateSubmitButton(strings);
-    setStatus("", "success");
-
-    try {
-      const response = await fetch(`${API_URL}/api/waitlist`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          language,
-          turnstileToken,
-        }),
-      });
-
-      if (response.ok) {
-        form.reset();
-        setStatus(strings["ios.success"], "success");
-      } else if (response.status === 400) {
-        const payload: unknown = await response.json();
-        const key = isEmailValidationFailure(payload)
-          ? "ios.invalidEmail"
-          : isChallengeFailure(payload)
-            ? "ios.challengeFailed"
-            : "ios.error";
-        setStatus(
-          strings[key],
-          key === "ios.challengeFailed" ? "challenge-error" : "submission-error",
-        );
-      } else {
-        setStatus(strings["ios.error"], "submission-error");
-      }
-    } catch {
-      setStatus(strings["ios.error"], "submission-error");
-    } finally {
-      submitting = false;
-      resetChallenge(strings);
+      refuse("ios.invalidEmail", "submission-error");
+    } else if (!turnstileToken) {
+      refuse("ios.challengeFailed", "challenge-error");
+      void initializeTurnstile(true);
+    } else {
+      void send(email);
     }
   });
 }

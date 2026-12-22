@@ -1,24 +1,24 @@
-import { pricingCopy } from "../i18n/translations";
+import { pageTranslations } from "../i18n/translations";
 import { formatPrice, plans, type PriceLanguage } from "./pricing";
 
 function annualSavings(language: PriceLanguage) {
   const plan = plans[language];
-  return Math.floor((1 - plan.yearly / (12 * plan.monthly)) * 100);
+  return String(Math.floor((1 - plan.yearly / (12 * plan.monthly)) * 100));
 }
 
-export function pricingFor(language: PriceLanguage, period: "monthly" | "yearly") {
-  const copy = pricingCopy[language];
+/** The texts of the plans that hold a number, in one language. */
+export function priceTexts(language: PriceLanguage) {
+  const copy = pageTranslations[language];
+  const price = (template: string, period: Parameters<typeof formatPrice>[1]) =>
+    template.replace("{price}", formatPrice(language, period));
+  const saving = (template: string) => template.replace("{percent}", annualSavings(language));
   return {
-    primary: copy["pricing.day"].replace(
-      "{price}",
-      formatPrice(language, period === "yearly" ? "dailyYearly" : "dailyMonthly"),
-    ),
-    billed: copy[period === "yearly" ? "pricing.billedYearly" : "pricing.billedMonthly"].replace(
-      "{price}",
-      formatPrice(language, period),
-    ),
-    annualLabel: copy["pricing.annualLabel"].replace("{percent}", String(annualSavings(language))),
-    savingShort: copy["pricing.savingShort"].replace("{percent}", String(annualSavings(language))),
-    saving: copy["pricing.saving"].replace("{percent}", String(annualSavings(language))),
+    "price.free": formatPrice(language, "free"),
+    "price.year": price(copy["pricing.day"], "dailyYearly"),
+    "price.month": price(copy["pricing.day"], "dailyMonthly"),
+    "bill.year": price(copy["pricing.billedYearly"], "yearly"),
+    "bill.month": price(copy["pricing.billedMonthly"], "monthly"),
+    "price.saving": saving(copy["pricing.savingShort"]),
+    "price.annualLabel": saving(copy["pricing.annualLabel"]),
   };
 }

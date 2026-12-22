@@ -1,6 +1,6 @@
 # Orbit Landing Page
 
-The landing page for **Orbit**, an AI that tracks habits. Orbit is the app, its AI and its mascot. It turns a plain request into a proposed routine change for the person to review. The site is a static Astro and Tailwind build.
+The landing page for **Orbit**, an AI that tracks habits. Orbit is the app, its AI and its mascot. It turns a plain request into a proposed routine change for the person to review. The site is a static Astro and Tailwind build. The home page has a dark or a light section for each subject, and a 3D scene in each section.
 
 **Live:** [useorbit.org](https://useorbit.org) | **App:** [app.useorbit.org](https://app.useorbit.org) | **API:** [api.useorbit.org](https://api.useorbit.org)
 
@@ -23,6 +23,13 @@ The site runs at `http://localhost:4321`. `npm test` runs the source and unit su
 - The SVG files in `public/brand/` are byte copies of `orbit-ui-mobile/design/brand/`. Copy them again when that folder changes.
 - `npm run brand:generate` writes the favicons, the ICO, the Apple icon and `logo.png` from these files only.
 - `src/assets/og-image.png` and `public/og-image.png` (2400 by 1260) are byte copies of `thomas-brain/orbit/web/og-image.png`, which `thomas-brain/orbit/brand/src/render-covers.mjs` draws. The generator does not write them.
+
+## The 3D scenes
+
+- `src/scene/` holds the scenes. They run on one WebGL renderer of `three`.
+- `src/scene/things/` holds the shapes of the six objects and the fall in the hero, as small binary files.
+- The page starts the scenes after the words. It stays complete without WebGL and without JavaScript.
+- The approved design of the page is `orbit-ui-mobile/design/canvas/Orbit Landing.dc.html`.
 
 ## Deployment
 

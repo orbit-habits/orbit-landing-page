@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import vm from "node:vm";
 import { parse } from "@astrojs/compiler";
 import ts from "typescript";
+import { openPage } from "./lib/mini-dom.mjs";
 
 class FakeEventTarget {
   listeners = new Map();
@@ -31,7 +32,6 @@ class FakeEventTarget {
 }
 
 class FakeElement extends FakeEventTarget {
-  classNames = new Set();
   dataset = {};
   attributes = new Map();
 
@@ -49,11 +49,6 @@ class FakeElement extends FakeEventTarget {
     super();
     this.tagName = tagName;
   }
-
-  classList = {
-    add: (...names) => names.forEach((name) => this.classNames.add(name)),
-    remove: (...names) => names.forEach((name) => this.classNames.delete(name)),
-  };
 
   click() {
     this.dispatchEvent({ type: "click", target: this });
@@ -89,10 +84,10 @@ function createHarness(initialChoice = null, values = new Map(), analyticsKey = 
   const declineButton = new FakeElement();
   const preferencesButton = new FakeElement("button");
   const elements = new Map([
-    ["consent-banner", banner],
+    ["consent", banner],
     ["consent-accept", acceptButton],
     ["consent-decline", declineButton],
-    ["cookie-preferences", preferencesButton],
+    ["cookies", preferencesButton],
   ]);
 
   const document = new FakeEventTarget();
@@ -277,17 +272,18 @@ async function executeProductionScripts(harness) {
 }
 
 async function pricingControls() {
-  const { ast } = await parse(await readFile("src/components/Pricing.astro", "utf8"));
+  const { ast } = await parse(await readFile("src/components/Plans.astro", "utf8"));
   const descendants = (node) => [node, ...(node.children ?? []).flatMap(descendants)];
-  const buttons = descendants(ast).filter((node) => node.name === "PillButton");
-  assert.equal(buttons.length, 2);
-  return buttons.map((button) => {
-    const attributes = Object.fromEntries(
-      button.attributes.map(({ name, value }) => [name, value]),
-    );
-    const control = new FakeElement();
-    control.dataset.analyticsEvent = attributes.analyticsEvent;
-    control.dataset.analyticsSurface = attributes.analyticsSurface;
+  const controls = descendants(ast)
+    .map((node) =>
+      Object.fromEntries((node.attributes ?? []).map(({ name, value }) => [name, value])),
+    )
+    .filter((attributes) => attributes["data-analytics-event"]);
+  assert.equal(controls.length, 2);
+  return controls.map((attributes) => {
+    const control = new FakeElement(attributes.as);
+    control.dataset.analyticsEvent = attributes["data-analytics-event"];
+    control.dataset.analyticsSurface = attributes["data-analytics-surface"];
     return control;
   });
 }
@@ -339,7 +335,6 @@ test("a first-time visitor can allow analytics and capture a hero CTA click", as
 
   harness.window.dispatchEvent({ type: "load" });
   assert.equal(harness.banner.hidden, false);
-  assert.equal(harness.banner.classNames.has("is-visible"), true);
 
   harness.acceptButton.click();
   assert.equal(harness.context.localStorage.getItem("orbit_analytics_consent"), "accepted");
@@ -459,48 +454,6 @@ test("a disclosure control records the press that expands it and not the press t
     harness.document.listeners.get("click").some(({ capture }) => capture),
     "the analytics listener runs in the capture phase, before the control flips its state",
   );
-});
-
-test("each open of the downloads panel records one download_list_opened and a close records none", async () => {
-  const harness = createHarness("accepted");
-  await executeProductionScripts(harness);
-  harness.window.dispatchEvent({ type: "load" });
-  harness.completePostHogLoad();
-  harness.capturedEvents.length = 0;
-
-  const toggle = new FakeElement("button");
-  toggle.dataset.analyticsEvent = "download_list_opened";
-  toggle.dataset.analyticsSurface = "hero_all_downloads";
-  toggle.attributes.set("aria-expanded", "false");
-  toggle.setAttribute = (name, value) => toggle.attributes.set(name, value);
-  const analyticsControl = toggle.closest.bind(toggle);
-  toggle.closest = (selector) =>
-    selector.includes("#downloads-toggle") ? toggle : analyticsControl(selector);
-  const launcher = ts.transpileModule(await readFile("src/scripts/downloads-launcher.ts", "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  vm.runInNewContext(launcher, {
-    exports: {},
-    Element: FakeElement,
-    require: () => ({}),
-    location: { hash: "" },
-    document: {
-      getElementById: (id) => (id === "downloads-toggle" ? toggle : null),
-      addEventListener: (...binding) => harness.document.addEventListener(...binding),
-    },
-  });
-
-  const states = [];
-  for (let presses = 0; presses < 4; presses += 1) {
-    const event = { type: "click", target: toggle, preventDefault() {} };
-    for (const phase of [true, false])
-      for (const { capture, listener } of harness.document.listeners.get("click"))
-        if (capture === phase) listener(event);
-    states.push(toggle.getAttribute("aria-expanded"));
-  }
-
-  assert.deepEqual(states, ["true", "false", "true", "false"]);
-  assert.deepEqual(harness.capturedEvents, ["download_list_opened", "download_list_opened"]);
 });
 
 test("cookie preferences reopens an accepted choice, supports withdrawal and reacceptance, and returns focus", async () => {
@@ -635,22 +588,17 @@ for (const page of ["index", "waitlist-confirmed", "404"]) {
   test(`${page} exposes one bilingual cookie preferences button connected to the shared banner`, async () => {
     const nodes = await pageNodes(`src/pages/${page}.astro`);
     const attribute = (node, name) => node.attributes?.find((entry) => entry.name === name)?.value;
-    const controls = nodes.filter((node) => attribute(node, "id") === "cookie-preferences");
+    const controls = nodes.filter((node) => attribute(node, "id") === "cookies");
     assert.equal(controls.length, 1, `${page} must expose one preferences control`);
-    assert.equal(controls[0].name, "button");
+    assert.equal(controls[0].name, "Text");
+    assert.equal(attribute(controls[0], "as"), "button");
     assert.equal(attribute(controls[0], "type"), "button");
-    assert.equal(attribute(controls[0], "aria-controls"), "consent-banner");
-    assert.equal(nodes.filter((node) => attribute(node, "id") === "consent-banner").length, 1);
-    const copy = controls[0].children.find((node) => node.name === "Copy");
-    const source = await readFile("src/i18n/translations.ts", "utf8");
-    const script = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    }).outputText;
-    const context = vm.createContext({ exports: {} });
-    vm.runInContext(script, context);
-    const key = attribute(copy, "name");
-    assert.equal(context.exports.landingCopy.en[key], "Cookie preferences");
-    assert.equal(context.exports.landingCopy["pt-BR"][key], "Preferências de cookies");
+    assert.equal(attribute(controls[0], "aria-controls"), "consent");
+    assert.equal(nodes.filter((node) => attribute(node, "id") === "consent").length, 1);
+    const { translations } = openPage("<html></html>").load("src/i18n/translations.ts");
+    const key = attribute(controls[0], "name");
+    assert.equal(translations.en[key], "Cookie preferences");
+    assert.equal(translations["pt-BR"][key], "Preferências de cookies");
   });
 }
 
@@ -734,14 +682,14 @@ test("without a PostHog key consent stays hidden and analytics never starts", as
     h.window.dispatchEvent(new FakeCustomEvent("orbit:analytics-consent-granted"));
     assert.deepEqual(h.networkRequests, []);
   }
-  const nodes = await pageNodes("src/components/ConsentBanner.astro");
-  assert.ok(
-    nodes.some(
-      (node) =>
-        node.name === "a" &&
-        node.attributes?.some(
-          ({ name, value }) => name === "data-i18n" && value === "consent.privacy",
-        ),
-    ),
-  );
+  const { ast } = await parse(await readFile("src/components/Consent.astro", "utf8"));
+  const descendants = (node) => [node, ...(node.children ?? []).flatMap(descendants)];
+  const privacy = descendants(ast)
+    .map((node) =>
+      Object.fromEntries((node.attributes ?? []).map(({ name, value }) => [name, value])),
+    )
+    .filter(({ name }) => name === "footer.privacy");
+  assert.equal(privacy.length, 1);
+  assert.equal(privacy[0].as, "a");
+  assert.equal(privacy[0].href, "`${appUrl}/privacy`");
 });

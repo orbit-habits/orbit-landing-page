@@ -11,7 +11,6 @@ declare global {
 }
 
 const CONSENT_STORAGE_KEY = "orbit_analytics_consent";
-const EXIT_DURATION_MS = 160;
 const MAX_PENDING_EVENTS = 20;
 const MAX_EVENT_AGE_MS = 30_000;
 
@@ -19,12 +18,11 @@ type PendingEvent = { eventName: string; surface: string; queuedAt: number };
 const pendingEvents: PendingEvent[] = [];
 let expiryTimer: number | undefined;
 
-const banner = document.getElementById("consent-banner");
+const banner = document.getElementById("consent");
 const acceptButton = document.getElementById("consent-accept");
 const declineButton = document.getElementById("consent-decline");
-const preferencesButton = document.getElementById("cookie-preferences");
+const preferencesButton = document.getElementById("cookies");
 let analytics: PostHog | undefined;
-let hideTimer: number | undefined;
 let reopened = false;
 
 function readConsentChoice(): ConsentChoice | null {
@@ -45,24 +43,13 @@ function storeConsentChoice(choice: ConsentChoice) {
 }
 
 function showBanner() {
-  if (!banner) return;
-  window.clearTimeout(hideTimer);
-  banner.classList.remove("is-leaving");
-  banner.hidden = false;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => banner.classList.add("is-visible"));
-  });
+  if (banner) banner.hidden = false;
 }
 
 function hideBanner() {
   if (!banner || banner.hidden) return;
-  banner.classList.add("is-leaving");
-  banner.classList.remove("is-visible");
-  hideTimer = window.setTimeout(() => {
-    banner.hidden = true;
-    banner.classList.remove("is-leaving");
-  }, EXIT_DURATION_MS);
-  if (reopened) preferencesButton?.focus();
+  banner.hidden = true;
+  if (reopened) preferencesButton?.focus({ preventScroll: true });
   reopened = false;
 }
 

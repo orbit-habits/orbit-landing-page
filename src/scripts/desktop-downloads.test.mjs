@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { stylesheetRules } from "../../tools/lib/stylesheet-rules.mjs";
 
 const release =
   "https://github.com/thomasluizon/orbit-ui-mobile/releases/download/desktop-production";
@@ -351,9 +352,9 @@ test("an iPhone visitor leads with the App Store link once the listing is config
   assert.equal(root.order()[0], "iphone");
 });
 
-test("the App Store badge is Apple's own artwork, shown at 40px or more with the clear space around it", () => {
-  const panel = readFileSync("src/components/DownloadsPanel.astro", "utf8");
-  const css = readFileSync("src/styles/landing.css", "utf8");
+test("the store badges are the artwork of each store, shown at 40px or more with the clear space around them", () => {
+  const badge = readFileSync("src/components/StoreBadge.astro", "utf8");
+  const css = stylesheetRules(readFileSync("src/styles/page.css", "utf8"));
   for (const [file, locale] of [
     ["app-store-en.svg", "US-UK"],
     ["app-store-pt-br.svg", "PTBR"],
@@ -361,12 +362,37 @@ test("the App Store badge is Apple's own artwork, shown at 40px or more with the
     const svg = readFileSync(`public/badges/${file}`, "utf8");
     assert.match(svg, new RegExp(`<title>Download_on_the_App_Store_Badge_${locale}_RGB_blk_`));
     assert.match(svg, /height="40"/);
-    assert.doesNotMatch(svg, /<script|href=|<style/i);
-    assert.ok(panel.includes(`/badges/${file}`), file);
   }
-  const rule = (selector) =>
-    css.match(new RegExp(`${selector.replaceAll(".", "\\.")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
-  assert.match(rule(".downloads-badge"), /block-size:\s*40px/);
-  assert.match(rule(".downloads-entry-badge"), /min-block-size:\s*60px/);
-  assert.doesNotMatch(css, /\.downloads-badge[^{]*\{[^}]*(?:filter|transform|rotate|opacity)/);
+  for (const store of ["app-store", "google-play"])
+    for (const language of ["en", "pt-br"])
+      assert.doesNotMatch(
+        readFileSync(`public/badges/${store}-${language}.svg`, "utf8"),
+        /<script|href=|url\(\s*["']?http/i,
+      );
+  assert.match(badge, /`\/badges\/\$\{store\}-en\.svg`/);
+  assert.match(badge, /`\/badges\/\$\{store\}-pt-br\.svg`/);
+  const pixels = (selector, property) => {
+    const { declarations } = css.find((rule) => rule.selector === selector);
+    return Number(declarations.match(new RegExp(`(?:^|\\s)${property}:\\s*(\\d+)px`))[1]);
+  };
+  const height = pixels(".badge img", "height");
+  assert.ok(height >= 40);
+  assert.ok(
+    pixels(".final .actions", "gap") >= height / 4,
+    "Apple asks for a clear space of a quarter of the height",
+  );
+  for (const { selector, declarations } of css) {
+    if (!/\.badge/.test(selector) || /apps\.apple\.com/.test(selector)) continue;
+    assert.doesNotMatch(
+      declarations,
+      /(?:^|\s)(?:filter|opacity|rotate|scale|transform):(?!\s*none)/,
+      selector,
+    );
+  }
+  const lift = css.find(({ selector }) => /\.badge:not/.test(selector));
+  assert.equal(
+    lift.selector,
+    '.badge:not([href*="apps.apple.com"]):hover',
+    "the App Store badge never moves",
+  );
 });

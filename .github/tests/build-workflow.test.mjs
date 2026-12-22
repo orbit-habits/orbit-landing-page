@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { stepBlock, topLevelBlock } from "./lib/workflow-text.mjs";
 
@@ -18,14 +18,20 @@ test("every step condition names a step that exists", () => {
   }
 });
 
-test("the package scripts run each tracked test file and name no other path", () => {
+test("the package scripts run each test file and name no other path", () => {
   const root = new URL("../../", import.meta.url);
   const { scripts } = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
   const listed = [scripts.test, scripts.build].flatMap((script) =>
     script.split("node --test ")[1].split(" "),
   );
-  const tracked = execFileSync("git", ["ls-files", "*.test.*"], { cwd: root, encoding: "utf8" });
-  assert.deepEqual(listed.sort(), tracked.trim().split("\n").sort());
+  const present = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "*.test.*"], {
+    cwd: root,
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n")
+    .filter((file) => existsSync(new URL(file, root)));
+  assert.deepEqual(listed.sort(), present.sort());
 });
 
 test("the Build step runs when the install passes", () => {

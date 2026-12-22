@@ -1,689 +1,183 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import vm from "node:vm";
-import ts from "typescript";
+import { moduleLoader } from "../../tools/lib/mini-dom.mjs";
 import { stylesheetRules } from "../../tools/lib/stylesheet-rules.mjs";
 
-const css = readFileSync("src/styles/landing.css", "utf8");
-const code = readFileSync("src/scripts/scroll.ts", "utf8");
+const read = (name) => stylesheetRules(readFileSync(`src/styles/${name}.css`, "utf8"));
+const rules = [...read("global"), ...read("page"), ...read("cards")];
+const { translations } = moduleLoader({})("src/i18n/translations.ts");
 
-function unconditionalRules(source) {
-  const rules = [];
-  let depth = 0;
-  let start = 0;
-  source = source.replace(/\/\*[\s\S]*?\*\//g, "");
-  for (let index = 0; index < source.length; index++) {
-    if (source[index] === "{") depth++;
-    if (source[index] !== "}") continue;
-    if (--depth !== 0) continue;
-    const rule = source.slice(start, index + 1).trim();
-    if (!rule.startsWith("@")) rules.push(rule);
-    start = index + 1;
+function styleAt(selector, width) {
+  const applies = (condition) => {
+    const bounds = [...condition.matchAll(/\((max|min)-width:\s*(\d+)px\)/g)];
+    if (!bounds.length) return false;
+    return bounds.every(([, side, value]) => (side === "max" ? width <= +value : width >= +value));
+  };
+  const style = {};
+  for (const rule of rules) {
+    if (!rule.selector.split(/,\s*/).includes(selector) || !rule.conditions.every(applies))
+      continue;
+    for (const [, property, value] of rule.declarations.matchAll(/([\w-]+):\s*([^;]+);/g))
+      style[property] = value.trim();
   }
-  return rules.join("\n");
+  return style;
 }
+const pixels = (value) => Number(/^(-?[\d.]+)px$/.exec(value)?.[1]);
+const WIDTHS = [320, 375, 390, 412, 768, 1024, 1280, 1440];
 
-test("all four hero side items remain rendered from 768px wide and 720px tall", () => {
-  const sideItem =
-    /\.(?:hero-(?:products|side|float|phrase|left|right)|float-(?:today|week|reminder|insight)|phrase-(?:start|restart))(?![\w-])/;
-  for (const rule of stylesheetRules(css)) {
-    if (!sideItem.test(rule.selector) || !/display:\s*none\s*;/.test(rule.declarations)) continue;
-    const bounds = rule.conditions.join(" ");
-    const width = bounds.match(/\(width\s*<\s*(\d+)px\)/)?.[1];
-    if (width && Number(width) <= 768) continue;
-    const height = bounds.match(/\(height\s*<\s*(\d+)px\)/)?.[1];
-    assert.ok(
-      height && Number(height) <= 720,
-      `${rule.selector} cannot disappear at 720px or above: ${bounds}`,
-    );
-  }
-});
-
-test("compositions fit through layout without scaling controls or their hit areas", () => {
-  assert.doesNotMatch(css, /--composition-scale/);
-  for (const rule of stylesheetRules(css)) {
-    if (rule.selector.includes(".example-app")) {
-      assert.doesNotMatch(rule.declarations, /(?:transform:\s*[^;]*scale|scale\s*:)/);
+test("each control keeps a target of at least 44px at every width", () => {
+  const heights = {
+    ".pill": 44,
+    ".pill.plain": 44,
+    "#consent .pill": 44,
+    ".quiet": 44,
+    ".logo": 44,
+    "#top nav a": 44,
+    "#downloads-list a": 44,
+    ".switch button": 44,
+    input: 44,
+    summary: 44,
+    ".foot nav a": 44,
+    ".foot nav button": 44,
+    "button.turn": 44,
+  };
+  for (const width of WIDTHS) {
+    for (const [selector, least] of Object.entries(heights))
+      assert.ok(pixels(styleAt(selector, width)["min-height"]) >= least, `${selector} at ${width}`);
+    for (const selector of ["#burger", ".say button", "#motion"]) {
+      const source =
+        selector === "#motion" ? readFileSync("src/scene/PauseMotion.astro", "utf8") : "";
+      const style =
+        selector === "#motion"
+          ? {
+              width: source.match(/\swidth:\s*(\d+px)/)[1],
+              height: source.match(/\sheight:\s*(\d+px)/)[1],
+            }
+          : styleAt(selector, width);
+      assert.ok(pixels(style.width) >= 44 && pixels(style.height) >= 44, `${selector} at ${width}`);
     }
   }
-  const motion = readFileSync("src/scripts/landing-motion.ts", "utf8");
-  assert.doesNotMatch(motion, /--composition-scale|\bscale\s*:|\.style\.transform/);
-  const frame = unconditionalRules(css).match(/\.example-card\s*\{([^}]+)\}/)?.[1];
-  assert.match(frame, /max-inline-size:\s*400px;/);
-  assert.doesNotMatch(frame, /block-size:/);
+  assert.match(styleAt("button.day", 320)["min-height"], /^max\(2\.75em, 44px\)$/);
+  assert.equal(styleAt("button.turn", 320)["min-width"], "44px");
+  for (const selector of [".legal a", "details a", "#consent a"])
+    assert.ok(pixels(styleAt(selector, 320)["padding-block"]) >= 11, `${selector} inside its line`);
 });
 
-test("composition surfaces never cap or scroll their content", () => {
-  const surfaces = /\.(?:example-app|orbit-month-grid|metric-chart)\b/;
-  for (const rule of stylesheetRules(css)) {
-    if (!surfaces.test(rule.selector)) continue;
+test("the seven days and the seven bars share their row at narrow widths and never wrap", () => {
+  for (const selector of [".days", ".grid", ".bars"]) {
+    const own = rules.filter((rule) => rule.selector.split(/,\s*/).includes(selector));
+    assert.ok(own.length, selector);
+    for (const { declarations } of own) {
+      const columns = declarations.match(/grid-template-columns:\s*([^;]+);/)?.[1];
+      if (columns) assert.equal(columns, "repeat(7, minmax(0, 1fr))", selector);
+      assert.doesNotMatch(declarations, /flex-wrap|(?:^|\s)gap:\s*[1-9]/, selector);
+    }
+  }
+  for (const selector of ["button.day", "button.bar", ".day", ".bar"])
+    assert.equal(styleAt(selector, 320)["min-width"], undefined, `${selector} can shrink`);
+  assert.equal(styleAt("*", 320)["min-width"], "0");
+});
+
+test("each bar fills its column to press it, and a day with nothing done keeps a stub", () => {
+  assert.equal(styleAt(".bar", 320).height, "100%");
+  assert.ok(Number.parseFloat(styleAt(".bar i", 320)["min-height"]) > 0);
+});
+
+test("names keep their whole words on every surface", () => {
+  for (const { selector, declarations } of rules)
     assert.doesNotMatch(
-      rule.declarations,
-      /overflow(?:-[\w-]+)?:\s*[^;]*(?:auto|scroll)|overscroll-behavior[\w-]*\s*:|max-block-size\s*:/,
-      rule.selector,
+      declarations,
+      /word-break:\s*break-all|overflow-wrap:\s*(?:anywhere|break-word)/,
+      selector,
     );
-  }
 });
 
-test("composition grids never impose a minimum column or row width", () => {
-  for (const rule of stylesheetRules(css)) {
-    if (/\.(?:orbit-month-grid|metric-bars|metric-dates)\b/.test(rule.selector)) {
-      assert.doesNotMatch(rule.declarations, /min-inline-size\s*:|minmax\(44px,/);
-    }
-    if (rule.selector === ".example-app :where(button, a)") {
-      assert.doesNotMatch(rule.declarations, /min-inline-size\s*:/);
-    }
-  }
+test("the page never scrolls sideways, and a card has no scroller of its own", () => {
+  assert.equal(styleAt("body", 320)["overflow-x"], "clip");
+  assert.equal(styleAt(".shot", 320).overflow, "hidden");
+  for (const { selector, declarations } of rules)
+    assert.doesNotMatch(declarations, /overflow(?:-[xy])?:\s*(?:auto|scroll)/, selector);
 });
 
-test("composition grid targets fill adjoining cells and keep at least 44px of height", () => {
-  for (const selector of [".day-cell", ".example-app .metric-bar-track"]) {
-    const rule = stylesheetRules(css).find((rule) => rule.selector === selector);
-    assert.ok(rule, selector);
-    assert.match(rule.declarations, /(?:^|;)\s*inline-size:\s*100%;/);
-    assert.match(rule.declarations, /min-inline-size:\s*0;/);
-    assert.match(rule.declarations, /min-block-size:\s*44px;/);
-  }
-  for (const selector of [".example-app .orbit-month-grid", ".metric-bars"]) {
-    const rule = stylesheetRules(css).find((rule) => rule.selector === selector);
-    assert.match(rule.declarations, /grid-template-columns:\s*repeat\(7, minmax\(0, 1fr\)\);/);
-    assert.match(rule.declarations, /(?:^|;)\s*gap:\s*0;/);
-  }
-  const standalone = stylesheetRules(css).find(
-    (rule) =>
-      rule.selector === ".example-app :where(button, a, input):not(.day-cell, .metric-bar-track)",
-  );
-  assert.ok(standalone, "standalone minimum widths must exclude grid cells");
-  assert.match(standalone.declarations, /min-inline-size:\s*44px;/);
-  assert.match(standalone.declarations, /min-block-size:\s*44px;/);
+test("each section leaves the room of the fixed header above its title", () => {
+  const header = styleAt("#top", 1440);
+  const covered = pixels(header.top) + pixels(header["min-height"]);
+  assert.ok(covered > 0);
+  const [, least] = styleAt(".shot", 1440).padding.match(/^clamp\((\d+)px,/);
+  assert.ok(Number(least) >= covered, `${least}px of room for a header of ${covered}px`);
 });
 
-function compositionFitHarness() {
-  const exports = {};
-  vm.runInNewContext(
-    ts.transpileModule(readFileSync("src/scripts/landing-motion.ts", "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText,
-    { exports, require: () => ({ gsap: { registerPlugin() {} } }) },
-  );
-  return exports;
+const LETTER_WIDTHS = [
+  [0.3, "' .,!iíjlIÍ|()"],
+  [0.42, ":;r-1ft"],
+  [0.56, "/7syz"],
+  [0.6, "aceváàâãçéêTZhnouóôõúFLY"],
+  [0.66, "69bdgkpqxEJÉ2348X5KPS"],
+  [0.72, "0ABRUVÀÁÚCDGH"],
+  [0.76, "NOQÓ"],
+  [0.98, "%wmM@W"],
+];
+
+function labelCeiling(label, fontSize) {
+  const advance = (character) => {
+    const width = LETTER_WIDTHS.find(([, letters]) => letters.includes(character))?.[0];
+    assert.ok(width, `the letter "${character}" of "${label}" has no width`);
+    return width;
+  };
+  return [...label].reduce((width, character) => width + advance(character), 0) * fontSize;
 }
 
-test("calendar week selection derives a smaller window from measured content height", () => {
-  const { calendarWeekRange } = compositionFitHarness();
-  assert.equal(typeof calendarWeekRange, "function");
-  for (let selected = 0; selected < 6; selected++) {
-    for (let weeks = 1; weeks <= 6; weeks++) {
-      const [start, end] = calendarWeekRange(6, selected, 720, 456 + weeks * 44, 44);
-      assert.equal(end - start, weeks);
-      assert.ok(start >= 0 && end <= 6);
-      assert.ok(start <= selected && end > selected, "the selected week always remains visible");
-      if (weeks >= 3 && selected > 0 && selected < 5) {
-        assert.ok(start <= selected - 1 && end > selected + 1);
-      }
-    }
-  }
-  assert.deepEqual(Array.from(calendarWeekRange(6, 3, 720, 576, 44)), [2, 4]);
-  assert.deepEqual(Array.from(calendarWeekRange(6, 3, 720, 800, 44)), [0, 6]);
-});
-
-function measuredComposition({ height = 720, secondaryHeight = 80, calendar = true } = {}) {
-  const item = (extra = {}) => ({
-    folded: false,
-    dataset: {},
-    setAttribute(name) {
-      assert.equal(name, "data-composition-folded");
-      this.folded = true;
-    },
-    removeAttribute(name) {
-      assert.equal(name, "data-composition-folded");
-      this.folded = false;
-    },
-    ...extra,
-  });
-  const cells = calendar
-    ? Array.from({ length: 42 }, (_, index) =>
-        item({
-          dataset: { calendarWeek: String(Math.floor(index / 7)) },
-          getBoundingClientRect: () => ({ height: 44 }),
-        }),
-      )
-    : [];
-  const secondary = item({ getBoundingClientRect: () => ({ height: secondaryHeight }) });
-  const grid = {
-    querySelectorAll: () => cells,
-    querySelector: () => cells[24],
-  };
-  const app = {
-    querySelector: () => (calendar ? grid : null),
-    querySelectorAll: (selector) =>
-      selector === "[data-composition-folded]"
-        ? [...cells, secondary].filter((cell) => cell.folded)
-        : [secondary],
-    getBoundingClientRect: () => ({
-      height:
-        height -
-        cells.filter((cell) => cell.folded).length * (44 / 7) -
-        (secondary.folded ? secondaryHeight : 0),
-    }),
-  };
-  return { app, cells, secondary };
-}
-
-test("composition fitting selects complete weeks within the height budget at every width", () => {
-  const { fitComposition } = compositionFitHarness();
-  assert.equal(typeof fitComposition, "function");
-  for (const width of [320, 390, 412, 767, 768, 1024, 1280, 1352, 1920]) {
-    for (let height = 568; height <= 900; height++) {
-      const composition = measuredComposition();
-      fitComposition(composition.app, width, height);
-      assert.ok(composition.app.getBoundingClientRect().height <= height * 0.8);
-      assert.equal(composition.cells[24].folded, false);
-      for (let index = 0; index < 42; index += 7) {
-        assert.equal(
-          new Set(composition.cells.slice(index, index + 7).map((c) => c.folded)).size,
-          1,
-        );
-      }
-      fitComposition(composition.app, width, 900);
-      assert.ok(composition.cells.every((cell) => !cell.folded));
-      assert.equal(composition.secondary.folded, false);
-      assert.equal(composition.app.getBoundingClientRect().height, 720);
-    }
-  }
-  const tall = measuredComposition({ height: 1000 });
-  fitComposition(tall.app, 768, 720);
-  assert.ok(tall.cells.some((cell) => cell.folded));
-  fitComposition(tall.app, 768, 1400);
-  assert.ok(tall.cells.every((cell) => !cell.folded));
-  assert.equal(tall.secondary.folded, false);
-});
-
-test("composition fitting folds secondary content only after measuring an excess", () => {
-  const { fitComposition } = compositionFitHarness();
-  assert.equal(typeof fitComposition, "function");
-  for (const calendar of [false, true]) {
-    const composition = measuredComposition({ height: calendar ? 720 : 488, calendar });
-    fitComposition(composition.app, 320, 568);
-    assert.equal(composition.secondary.folded, true);
-    assert.ok(composition.app.getBoundingClientRect().height <= 454);
-    fitComposition(composition.app, 768, 720);
-    assert.equal(composition.secondary.folded, false);
-    assert.ok(composition.app.getBoundingClientRect().height <= 576);
-    fitComposition(composition.app, 320, 568);
-    assert.equal(composition.secondary.folded, true);
-  }
-});
-
-test("measured composition fitting uses the same height budget on mobile and desktop", () => {
-  const source = readFileSync("src/scripts/landing-motion.ts", "utf8");
-  assert.doesNotMatch(source, /viewportWidth\s*[<>]=?\s*[1-9]/);
-  assert.match(source, /viewportHeight \* 0\.8/);
-  assert.match(source, /fitComposition\(app, window\.innerWidth, window\.innerHeight\)/);
-  assert.doesNotMatch(source, /--composition-|\.style\.|\bscale\s*:|maxBlockSize|80svh/);
-  assert.match(css, /\.example-app \[data-composition-folded\]\s*\{\s*display:\s*none;/);
-});
-
-test("composition fitting follows font, size, locale and interaction changes in both motion preferences", async () => {
-  for (const reduced of [true, false]) {
-    const exports = {};
-    const composition = measuredComposition();
-    const listeners = new Map();
-    const observed = [];
-    let observeSize;
-    let disconnected = false;
-    const detailListeners = new Map();
-    const detail = {
-      addEventListener: (name, callback) => detailListeners.set(name, callback),
-      removeEventListener: (name) => detailListeners.delete(name),
-    };
-    let fontsReady;
-    const fontPromise = new Promise((resolve) => {
-      fontsReady = resolve;
-    });
-    let refreshes = 0;
-    let nextFrame = 0;
-    const frames = new Map();
-    const tickers = new Set();
-    const cleanups = [];
-    const rafTimes = [];
-    const paint = () => {
-      const callbacks = [...frames.values()];
-      frames.clear();
-      callbacks.forEach((callback) => callback());
-    };
-    const window = {
-      requestAnimationFrame: (callback) => {
-        frames.set(++nextFrame, callback);
-        return nextFrame;
-      },
-      cancelAnimationFrame: (id) => frames.delete(id),
-      innerWidth: 320,
-      innerHeight: 568,
-      addEventListener: (name, callback) => listeners.set(name, callback),
-      removeEventListener: (name, callback) => {
-        assert.equal(listeners.get(name), callback);
-        listeners.delete(name);
-      },
-    };
-    vm.runInNewContext(
-      ts.transpileModule(readFileSync("src/scripts/landing-motion.ts", "utf8"), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-      }).outputText,
-      {
-        exports,
-        require: (name) => {
-          if (name === "gsap")
-            return {
-              gsap: {
-                registerPlugin() {},
-                ticker: {
-                  add: (callback) => tickers.add(callback),
-                  remove: (callback) => tickers.delete(callback),
-                },
-                matchMedia: () => ({
-                  add(query, callback) {
-                    if (typeof query === "object") callback({ conditions: { pinned: true } });
-                    else if (query === "all" || !reduced) cleanups.push(callback());
-                  },
-                  revert() {
-                    cleanups.forEach((cleanup) => cleanup?.());
-                  },
-                }),
-              },
-            };
-          if (name === "gsap/ScrollTrigger")
-            return {
-              ScrollTrigger: {
-                refresh: () => refreshes++,
-                addEventListener() {},
-                removeEventListener() {},
-              },
-            };
-          if (name === "lenis")
-            return {
-              default: class {
-                constructor(options) {
-                  if (options.autoRaf) window.requestAnimationFrame(() => this.raf(16));
-                }
-                raf(time) {
-                  rafTimes.push(time);
-                }
-                on() {}
-                destroy() {}
-              },
-            };
-          if (name === "./programmatic-scroll")
-            return { resumeProgrammaticScroll() {}, routeProgrammaticScroll: () => () => {} };
-          return {};
-        },
-        document: {
-          getElementById: () => null,
-          querySelector: () => null,
-          querySelectorAll: (selector) =>
-            selector === "details"
-              ? [detail]
-              : [".example-app", ".example-card"].includes(selector)
-                ? [composition.app]
-                : [],
-          fonts: { ready: fontPromise },
-        },
-        window,
-        ResizeObserver: class {
-          constructor(callback) {
-            observeSize = callback;
-          }
-          observe(target) {
-            observed.push(target);
-          }
-          disconnect() {
-            disconnected = true;
-          }
-        },
-      },
-    );
-    const dispose = exports.mountLandingMotion();
-    assert.deepEqual(observed, [composition.app]);
-    assert.ok(composition.app.getBoundingClientRect().height <= 454);
-    window.innerWidth = 768;
-    window.innerHeight = 720;
-    fontsReady();
-    await Promise.resolve();
-    paint();
-    assert.equal(frames.size, 0, "Lenis does not schedule a separate frame loop");
-    for (const tick of tickers) tick(1.25);
-    assert.deepEqual(rafTimes, reduced ? [] : [1250]);
-    assert.ok(
-      composition.cells.some((cell) => cell.folded),
-      "font readiness also fits content",
-    );
-    for (const refresh of [
-      observeSize,
-      listeners.get("resize"),
-      listeners.get("orbit:language-changed"),
-      listeners.get("orbit:layout-changed"),
-      detailListeners.get("toggle"),
-    ]) {
-      window.innerWidth = 320;
-      window.innerHeight = 568;
-      refresh();
-      paint();
-      assert.ok(composition.app.getBoundingClientRect().height <= 454);
-      window.innerWidth = 768;
-      window.innerHeight = 720;
-      refresh();
-      paint();
-      assert.ok(composition.app.getBoundingClientRect().height <= 576);
-    }
-    assert.equal(refreshes, 11);
-    const before = refreshes;
-    for (let i = 0; i < 10; i++) listeners.get("resize")();
-    for (let i = 0; i < 3; i++) observeSize();
-    listeners.get("orbit:language-changed")();
-    listeners.get("orbit:layout-changed")();
-    detailListeners.get("toggle")();
-    assert.equal(refreshes, before, "refresh waits until the next frame");
-    assert.equal(frames.size, 1);
-    paint();
-    assert.equal(refreshes, before + 1);
-    listeners.get("resize")();
-    dispose();
-    assert.equal(disconnected, true);
-    assert.equal(detailListeners.size, 0);
-    assert.equal(listeners.size, 0);
-    assert.equal(frames.size, 0);
-    assert.equal(tickers.size, 0);
-  }
-});
-
-test("composition fitting changes only visibility and preserves the canvas visual primitives", () => {
-  assert.equal((css.match(/\/\*/g) ?? []).length, 0);
-  const folded = stylesheetRules(css).filter(
-    (rule) => rule.selector === ".example-app [data-composition-folded]",
-  );
-  assert.equal(folded.length, 1);
-  assert.equal(folded[0].declarations.trim(), "display: none;");
-  const global = readFileSync("src/styles/global.css", "utf8");
-  assert.deepEqual(
-    [...global.matchAll(/--fs-[\w-]+:\s*(\d+)px;/g)].map(([, size]) => Number(size)),
-    [12, 14, 16, 17, 20, 22, 28, 34, 44, 60],
-  );
-  assert.match(global, /--spacing:\s*4px;/);
-  assert.match(css, /\.orbit-composition\s*\{[^}]*gap:\s*12px;/);
-  assert.match(css, /\.product-block\s*\{[^}]*gap:\s*8px;[^}]*padding:\s*16px;/);
-  assert.match(css, /\.metric-bar\s*\{\s*background:\s*var\(--color-primary\);/);
-});
-
-test("Today fills its slide with a flexible zero-minimum habit column", () => {
-  const base = unconditionalRules(css);
-  assert.match(
-    base,
-    /\.phone-today-content\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*flex:\s*1;/,
-  );
-  assert.match(base, /\.phone-today-habits\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
-  assert.match(
-    base,
-    /\.phone-today-habits\s*\{[^}]*grid-template-rows:\s*repeat\(5, minmax\(64px, 1fr\)\)/,
-  );
-});
-
-test("phone text uses whole-word two-line ellipses without pushing out the habit check", () => {
-  const base = unconditionalRules(css);
-  const text = stylesheetRules(base).find((rule) =>
-    rule.selector.includes(".phone-slide .habit-name,"),
-  );
-  assert.ok(text);
-  for (const selector of [".proactive-line p", ".chat-request"]) {
-    assert.ok(text.selector.includes(`.phone-slide ${selector}`));
-  }
-  for (const declaration of [
-    "inline-size: 100%",
-    "min-inline-size: 0",
-    "display: -webkit-box",
-    "-webkit-box-orient: vertical",
-    "-webkit-line-clamp: 2",
-    "overflow: hidden",
-    "text-overflow: ellipsis",
-    "overflow-wrap: normal",
-    "word-break: normal",
-    "white-space: normal",
-  ]) {
-    assert.ok(text.declarations.includes(`${declaration};`), declaration);
-  }
-  assert.match(base, /\.phone-slide \.habit-copy\s*\{[^}]*flex:\s*1\s*;/);
-});
-
-test("phone screens share the app header and content top inset at every width", () => {
-  const base = unconditionalRules(css);
-  assert.match(
-    base,
-    /\.phone-app-header\s*\{[^}]*min-block-size:\s*56px;[^}]*padding-inline:\s*16px;/,
-  );
-  assert.match(base, /\.phone-content\s*\{[^}]*padding-block-start:\s*16px;/);
-  assert.match(base, /\.phone-today-content\s*\{[^}]*gap:\s*16px;/);
-});
-
-test("phone habit checks reserve only their visible square inside the row", () => {
-  const base = unconditionalRules(css);
-  assert.match(base, /\.phone-slide \.habit-check\s*\{[^}]*inline-size:\s*28px/);
-  assert.match(base, /\.phone-slide \.habit-row\s*\{[^}]*min-block-size:\s*64px/);
-  const row = readFileSync("src/components/HabitRow.astro", "utf8");
-  assert.doesNotMatch(row, /data-habit-toggle|<button/);
-  assert.match(row, /<div class="habit-row">/);
-  assert.match(row, /<span class="habit-check" aria-hidden="true"/);
-});
-
-function harness(reduced = false) {
-  const frames = [];
-  const listeners = new Map();
-  const preference = { matches: reduced };
-  const result = { imports: 0, mounts: 0, disposals: 0 };
-  const imports = [];
-  const modules = new Map(
-    ["./landing-motion"].map((name) => {
-      let resolve;
-      let reject;
-      const loaded = new Promise((done, fail) => {
-        resolve = done;
-        reject = fail;
-      });
-      return [name, { loaded, resolve, reject }];
-    }),
-  );
-  const window = {
-    matchMedia: () => preference,
-    requestAnimationFrame: (callback) => frames.push(callback),
-    addEventListener: (name, callback) => listeners.set(name, callback),
-    removeEventListener: (name, callback) => {
-      if (listeners.get(name) === callback) listeners.delete(name);
-    },
-  };
-  const compiled = ts.transpileModule(code, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  vm.runInNewContext(compiled, {
-    exports: {},
-    window,
-    document: {
-      getElementById() {
-        assert.fail("the scroll starter never reads the hero");
-      },
-    },
-    require(name) {
-      imports.push(name);
-      result.imports++;
-      assert.ok(modules.has(name), `unexpected startup import: ${name}`);
-      return modules.get(name).loaded;
-    },
-  });
-  return {
-    result,
-    imports,
-    preference,
-    listeners,
-    paint() {
-      frames.shift()();
-      frames.shift()();
-    },
-    async reject() {
-      modules.get("./landing-motion").reject(new Error("import failed"));
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-      const module = modules.get("./landing-motion");
-      module.loaded = new Promise((resolve) => {
-        module.resolve = resolve;
-      });
-    },
-    async resolve(name = "./landing-motion") {
-      const { loaded, resolve } = modules.get(name);
-      resolve({
-        mountLandingMotion() {
-          result.mounts++;
-          return () => result.disposals++;
-        },
-      });
-      await loaded;
-      await Promise.resolve();
-      await Promise.resolve();
-    },
-  };
-}
-
-test("eager startup and unscrolled page restoration never import landing-motion", async () => {
-  const h = harness();
-  h.paint();
-  assert.deepEqual(h.imports, []);
-  h.listeners.get("pagehide")();
-  await h.listeners.get("pageshow")({ persisted: true });
-  assert.deepEqual(h.imports, []);
-  assert.equal(h.result.mounts, 0);
-});
-
-for (const interaction of ["scroll", "wheel", "touchstart", "keydown"]) {
-  test(`landing motion loads once on ${interaction} and restores after pagehide`, async () => {
-    const h = harness();
-    h.paint();
-    assert.equal(h.result.imports, 0);
-    const pending = h.listeners.get(interaction)();
-    h.listeners.get("scroll")();
-    h.listeners.get("wheel")();
-    await h.resolve();
-    await pending;
-    assert.deepEqual(h.result, { imports: 1, mounts: 1, disposals: 0 });
-    for (const name of ["scroll", "wheel", "touchstart", "keydown"])
-      assert.equal(h.listeners.has(name), false);
-    h.listeners.get("pagehide")();
-    assert.equal(h.result.disposals, 1);
-    await h.listeners.get("pageshow")({ persisted: true });
-    await h.resolve();
-    assert.equal(h.result.mounts, 2);
-  });
-}
-
-test("reduced motion still loads the pinned screen driver after interaction", async () => {
-  const h = harness(true);
-  h.paint();
-  const pending = h.listeners.get("scroll")();
-  await h.resolve();
-  await pending;
-  assert.deepEqual(h.result, { imports: 1, mounts: 1, disposals: 0 });
-});
-
-test("a page left during the landing motion import cannot mount motion", async () => {
-  const h = harness();
-  h.paint();
-  const pending = h.listeners.get("scroll")();
-  h.listeners.get("pagehide")();
-  await h.resolve();
-  await pending;
-  assert.equal(h.result.mounts, 0);
-});
-
-test("restoring a page during the landing motion import mounts it only once", async () => {
-  const h = harness();
-  h.paint();
-  h.listeners.get("scroll")();
-  h.listeners.get("pagehide")();
-  h.listeners.get("pageshow")({ persisted: true });
-  await h.resolve();
-  assert.equal(h.result.mounts, 1);
-});
-
-test("every hero phone is a full phone with status chrome and a home indicator", () => {
+test("each action fits on one line of the narrowest screen in both languages", () => {
   const hero = readFileSync("src/components/Hero.astro", "utf8");
-  const status = readFileSync("src/components/PhoneStatus.astro", "utf8");
-  assert.equal((hero.match(/<PhoneStatus \/>/g) ?? []).length, 3);
-  assert.match(status, /class="device-status" aria-hidden="true"/);
-  assert.match(status, /class="device-status-time"\s+data-mock\s+data-clock="time"/);
-  assert.match(status, /<Signal size=\{16\} \/><Wifi size=\{16\} \/><BatteryFull size=\{20\} \/>/);
-  assert.equal((hero.match(/class="device-home"/g) ?? []).length, 3);
-  assert.equal((hero.match(/class="device-screen phone-light"/g) ?? []).length, 3);
-  assert.match(css, /\.hero-device\s*\{[^}]*aspect-ratio:\s*9 \/ 19\.5/);
-  assert.match(css, /\.hero-device\s*\{[^}]*padding:\s*var\(--hero-device-bezel\)/);
-  assert.match(css, /\.hero-device\s*\{[^}]*border-radius:\s*56px/);
-  assert.match(
-    css,
-    /\.device-screen\s*\{[^}]*border-radius:\s*calc\(56px - var\(--hero-device-bezel\)\)/,
+  const marks = [
+    ...hero.matchAll(/system: "([\w-]+)", mark: (?:"(\w+)"|undefined), name: ([^}]+) \}/g),
+  ];
+  assert.deepEqual(
+    marks.map(([, system]) => system),
+    ["mac", "mac-unreported", "windows", "android", "iphone"],
   );
-  assert.doesNotMatch(css, /\.device-speaker/);
-});
-
-test("the FAQ is one compact list whose open item is one card", () => {
-  const list = css.match(/\.faq-list\s*\{([^}]+)\}/)[1];
-  assert.match(list, /gap:\s*0/);
-  assert.match(
-    css,
-    /\.faq-list > details \+ details\s*\{[^}]*border-block-start:\s*1px solid var\(--color-hairline\)/,
+  const markSize = Number(
+    /\swidth="(\d+)"/.exec(readFileSync("src/components/PlatformMark.astro", "utf8"))[1],
   );
-  assert.match(css, /\.faq-list > details\[open\]\s*\{[^}]*border-radius:\s*var\(--radius-xl\)/);
-  assert.match(
-    css,
-    /\.faq-list > details\[open\]:not\(\[data-closing\]\)\s*\{[^}]*background:\s*var\(--color-bg-card\);[^}]*box-shadow:\s*inset 0 0 0 1px var\(--color-hairline-ghost\)/,
+  const labels = marks.flatMap(([, , mark, names]) =>
+    [...names.matchAll(/"([^"]+)"/g)].map(([, key]) => [key, mark ? markSize + 9 : 0, ".pill"]),
   );
-  assert.doesNotMatch(css, /\.faq-list[^{}]*\{[^}]*border-block-end/);
-  assert.doesNotMatch(css, /\.faq-list details\[open\] summary\s*\{/);
-  const summary = css.match(/\.faq-list summary\s*\{([^}]+)\}/)[1];
-  assert.match(summary, /font-size:\s*var\(--fs-md\)/);
-  assert.match(summary, /padding:\s*16px/);
-  assert.match(summary, /min-block-size:\s*64px/);
-  assert.match(summary, /border-radius:\s*var\(--radius-sm\)/);
-  assert.match(summary, /align-content:\s*center/);
-  assert.match(summary, /align-items:\s*start/);
-  assert.match(summary, /line-height:\s*var\(--lh-row\)/);
-  assert.match(
-    css,
-    /\.faq-list summary svg\s*\{[^}]*inline-size:\s*16px;[^}]*block-size:\s*16px;[^}]*margin-block-start:\s*calc\(\(1lh - 16px\) \/ 2\)/,
+  labels.push(
+    ["download.label", 0, ".pill"],
+    ["header.cta", 0, ".pill"],
+    ["header.cta", 0, ".pill.big"],
   );
-  assert.match(css, /\.faq-list details p\s*\{[^}]*padding:\s*0 16px 16px/);
-  assert.match(css, /\.faq-list summary:hover\s*\{[^}]*background:\s*var\(--color-bg-hover\)/);
-  assert.match(css, /\.final-section\s*\{[^}]*padding-block-start:\s*64px/);
-  const mobile = css.slice(css.indexOf("@media (max-width: 47.999rem)"));
-  assert.doesNotMatch(mobile, /\.faq-list summary\s*\{[^}]*font-size:/);
-});
-
-test("every landing pill uses the shared app geometry and only hero install is md", () => {
-  const pill = readFileSync("src/components/PillButton.astro", "utf8");
-  for (const [size, height, padding, font] of [
-    ["sm", 40, 18, 14],
-    ["md", 50, 26, 16],
-  ]) {
-    const classes = pill.match(new RegExp(`${size}:\\s*"([^"\\n]+)"`))[1];
-    assert.ok(classes.includes(`h-[${height}px]`));
-    assert.ok(classes.includes(`px-[${padding}px]`));
-    assert.ok(classes.includes(`text-[${font}px]`));
-    assert.doesNotMatch(classes, /min-h-|min-w-|size-/);
-  }
-  for (const file of readdirSync("src/components").filter((name) => name.endsWith(".astro"))) {
-    const source = readFileSync(`src/components/${file}`, "utf8");
-    for (const [tag] of source.matchAll(/<PillButton\b[^>]*>/g)) {
-      const size = tag.match(/size="([^"]+)"/)?.[1] ?? "sm";
-      assert.ok(["sm", "md"].includes(size), file);
-      assert.equal(size, file === "Hero.astro" ? "md" : "sm", file);
-      assert.doesNotMatch(tag, /class="[^"\n]*(?:min-h-|h-\[|py-|px-)/, file);
+  labels.push(
+    ["action.start", 0, ".pill"],
+    ["pricing.pro.cta", 0, ".pill"],
+    ["ios.button", 0, ".pill"],
+  );
+  labels.push(["notFound.cta", 0, ".pill.big"], ["waitlistConfirmed.retry", 0, ".pill.big"]);
+  assert.equal(styleAt(".pill", 320)["white-space"], "nowrap");
+  assert.equal(
+    styleAt(".actions", 320)["flex-wrap"],
+    "wrap",
+    "two actions stack when they need to",
+  );
+  for (const language of ["en", "pt-BR"]) {
+    for (const [key, mark, selector] of labels) {
+      const style = { ...styleAt(".pill", 320), ...styleAt(selector, 320) };
+      const inset = pixels(style["padding-inline"] ?? style.padding.split(" ")[1]);
+      const needed =
+        labelCeiling(translations[language][key], pixels(style["font-size"])) + mark + 2 * inset;
+      assert.ok(needed <= 320, `${language} ${key} needs ${Math.ceil(needed)}px`);
     }
   }
+});
+
+test("the questions use the native disclosure, one open at a time, and the row never changes size", () => {
+  const source = readFileSync("src/components/Questions.astro", "utf8");
+  assert.match(source, /<details name="questions"/);
+  assert.match(source, /<Text as="summary"/);
+  for (const { selector, declarations } of rules)
+    if (/details\[open\]/.test(selector))
+      assert.doesNotMatch(declarations, /min-height|padding|font|border/, selector);
 });
 
 test("Orbit marks mirror the canonical mascot sources and the lockup", () => {
@@ -695,521 +189,13 @@ test("Orbit marks mirror the canonical mascot sources and the lockup", () => {
     const asset = readFileSync(`public/brand/${name}.svg`, "utf8");
     assert.equal(asset.match(/viewBox="([^"]+)"/)[1], expected);
   }
-  for (const component of ["Header", "FinalCta"]) {
-    const source = readFileSync(`src/components/${component}.astro`, "utf8");
-    assert.match(source, /orbit-lockup\.svg\?raw/);
-    assert.doesNotMatch(source, /viewBox=/);
-  }
-  const mascot = readFileSync("src/components/OrbitMascot.astro", "utf8");
-  for (const file of ["orbit-mascot", "orbit-mascot-feliz", "orbit-mascot-small"])
-    assert.match(mascot, new RegExp(`public/brand/${file}\\.svg\\?raw`));
-});
-
-test("the ring tilt, opening and radius have one owner, so the moon stays on the ring", () => {
-  const mascot = readFileSync("src/components/OrbitMascot.astro", "utf8");
-  const moonLayer = mascot.match(/const moonLayer = [\s\S]*?`;/)?.[0];
-  assert.ok(moonLayer, "OrbitMascot.astro builds the moon layer");
-  for (const [, transform] of moonLayer.matchAll(/transform="([^"]*)"/g)) {
-    assert.doesNotMatch(
-      transform
-        .replace(/\$\{[^}]*\}/g, "")
-        .replace(/scale\(1 /g, "scale(")
-        .replace(/ 0\)/g, ")"),
-      /\d/,
-      `the moon transform ${transform} writes a number that src/config/orbit-mascot.ts owns`,
-    );
-  }
-  const config = readFileSync("src/config/orbit-mascot.ts", "utf8");
-  for (const value of [/-18\b/g, /\b0\.29\b/g]) {
-    assert.equal(config.match(value)?.length, 1, `orbit-mascot.ts declares ${value} once`);
-  }
-});
-
-test("FAQ questions and answers share one inset and the question row never changes size on open", () => {
-  assert.doesNotMatch(
-    css,
-    /\.faq-list details\[open\][^{}]*summary\s*\{[^}]*(?:min-block-size|padding)/,
-  );
-  const answer = css.match(/\.faq-list details p\s*\{([^}]+)\}/)[1];
-  assert.match(answer, /padding:\s*0 16px 16px/);
-  assert.match(answer, /font-size:\s*var\(--fs-base\)/);
-  assert.match(answer, /line-height:\s*var\(--lh-body\)/);
-  const global = readFileSync("src/styles/global.css", "utf8");
-  assert.match(global, /--lh-body:\s*1.55/);
-});
-
-test("the seven metric bar columns share their row at narrow widths", () => {
-  const rows = [...css.matchAll(/\.metric-bars(?:\[[^\]]+\])?\s*\{([^}]+)\}/g)];
-  assert.ok(rows.length);
-  for (const [, declarations] of rows) {
-    if (/grid-template-columns:/.test(declarations)) {
-      assert.match(
-        declarations,
-        /grid-template-columns:\s*repeat\(7, minmax\(0, 1fr\)\)/,
-        "every metric column override must retain seven shrinkable columns",
-      );
-    }
-    assert.doesNotMatch(declarations, /flex-wrap:\s*wrap/);
-  }
-  const targets = [...css.matchAll(/(?:button)?\.metric-bar-track\s*\{([^}]+)\}/g)];
-  for (const [, declarations] of targets) {
-    assert.doesNotMatch(
-      declarations,
-      /min-(?:inline-size|width):\s*[1-9]\d*px/,
-      "fixed per-bar minimums cannot fit seven targets inside the compact card",
-    );
-  }
-  assert.match(css, /\.metric-bar-track\s*\{[^}]*block-size:\s*128px;[^}]*min-inline-size:\s*0/);
-});
-
-test("each metric day target fills its whole column, as the app BarChart does", () => {
-  const row = css.match(/^\.metric-bars\s*\{([^}]+)\}/m)[1];
+  const logo = readFileSync("src/components/Logo.astro", "utf8");
+  assert.match(logo, /orbit-lockup\.svg\?raw/);
+  assert.doesNotMatch(logo, /viewBox=/);
+  for (const component of ["Header", "Footer"])
+    assert.match(readFileSync(`src/components/${component}.astro`, "utf8"), /<Logo\b/);
   assert.match(
-    row,
-    /(?:^|;|\s)gap:\s*0;/,
-    "adjacent day targets share an edge, with no dead gap between them",
+    readFileSync("src/components/FaceSymbol.astro", "utf8"),
+    /public\/brand\/orbit-mascot-small\.svg\?raw/,
   );
-  const track = css.match(/^\.metric-bar-track\s*\{([^}]+)\}/m)[1];
-  assert.match(
-    track,
-    /padding-inline:\s*8px/,
-    "the visible bars keep content clearance inside the full-column targets",
-  );
-  const button = css.match(/^button\.metric-bar-track\s*\{([^}]+)\}/m)[1];
-  assert.doesNotMatch(
-    button,
-    /padding(?:-inline)?:\s*0(?:\s|;)/,
-    "the button keeps the track's inline inset",
-  );
-  assert.match(css, /button\.metric-bar-track:focus-visible\s*\{[^}]*outline-offset:\s*-2px/);
-});
-
-test("feature cards retain card padding and inset their interactive content from fills and focus rings", () => {
-  for (const [, declarations] of css.matchAll(
-    /(?:^|\n)[^{}]*\.(?:product-block|orbit-wrapped)\s*\{([^}]+)\}/g,
-  )) {
-    if (/padding:/.test(declarations)) assert.match(declarations, /padding:\s*16px/);
-  }
-  assert.match(css, /\.example-app \[data-calendar\]\s*\{[^}]*padding:\s*24px/);
-  assert.match(css, /\.day-cell\s*\{[^}]*min-inline-size:\s*0;[^}]*padding:\s*0;/);
-  assert.match(css, /\.metric-bar-track\s*\{[^}]*padding-inline:\s*8px;[^}]*padding-block:\s*8px/);
-  assert.match(
-    css,
-    /\.orbit-month-grid \.day-cell:focus-visible \.day-cell-circle::after\s*\{[^}]*outline:\s*2px solid var\(--color-fg-1\);[^}]*outline-offset:\s*-2px/,
-  );
-  assert.match(
-    css,
-    /\.calendar-nav-button:is\(:active, :focus-visible\),\s*\.calendar-month-title:not\(\[aria-disabled="true"\]\):is\(:active, :focus-visible\)\s*\{[^}]*background:\s*var\(--color-bg-hover\)/,
-  );
-  assert.match(
-    css,
-    /\.calendar-nav-button:hover,\s*\.calendar-month-title:not\(\[aria-disabled="true"\]\):hover\s*\{[^}]*background:\s*var\(--color-bg-hover\)/,
-  );
-  assert.doesNotMatch(
-    css,
-    /\.example-app :where\(button, a\):(?:hover|is)/,
-    "a day cell and a bar column paint feedback on their own mark, never on a cell box",
-  );
-});
-
-test("compact habit rows use the owner's pill and rounded-square check standard", () => {
-  assert.match(
-    css,
-    /\.habit-row\s*\{[^}]*block-size:\s*48px;[^}]*border-radius:\s*var\(--radius-xl\);[^}]*background:\s*var\(--color-bg-card\);[^}]*box-shadow:\s*inset 0 0 0 1px var\(--color-hairline-ghost\)/,
-  );
-  assert.match(
-    css,
-    /\.habit-emoji\s*\{[^}]*inline-size:\s*35px;[^}]*block-size:\s*35px;[^}]*border-radius:\s*var\(--radius-md\)/,
-  );
-  assert.match(css, /\.habit-name\s*\{[^}]*font-size:\s*var\(--fs-sm\);[^}]*font-weight:\s*500/);
-  assert.match(css, /\.product-caption\s*\{[^}]*font-size:\s*var\(--fs-xs\)/);
-  assert.match(
-    css,
-    /\.status-ring\s*\{[^}]*inline-size:\s*28px;[^}]*block-size:\s*28px;[^}]*border-radius:\s*var\(--radius-md\);[^}]*border:\s*1px solid var\(--color-status-empty\)/,
-  );
-  assert.match(
-    css,
-    /\.status-ring.is-done\s*\{[^}]*background:\s*var\(--color-status-done\);[^}]*color:\s*var\(--color-bg\)/,
-  );
-  assert.match(css, /\.habit-check\s*\{[^}]*inline-size:\s*44px;[^}]*block-size:\s*44px/);
-  const global = readFileSync("src/styles/global.css", "utf8");
-  assert.match(global, /--radius-md:\s*12px/);
-  assert.match(global, /--radius-xl:\s*20px/);
-  assert.match(global, /--color-hairline-ghost:\s*rgba\(255, 255, 255, 0\.1\)/);
-  assert.match(global, /--color-bg-card:\s*rgba\(250, 250, 250, 0\.04\)/);
-});
-
-test("the phone derives its width from the pinned height at its real device ratio", () => {
-  assert.match(css, /aspect-ratio:\s*9 \/ 19\.5/);
-  const widths = stylesheetRules(css).filter((rule) =>
-    /--hero-device-width:/.test(rule.declarations),
-  );
-  assert.equal(widths.length, 1);
-  for (const { declarations } of widths) {
-    assert.match(
-      declarations,
-      /--hero-device-width:\s*max\(\s*var\(--hero-device-min-width\),\s*min\(\s*390px,/,
-    );
-    assert.match(declarations, /calc\(\(100svh - var\(--header-offset\) - 64px\) \* 9 \/ 19\.5\)/);
-    assert.match(declarations, /calc\(100vw - 64px\)/);
-  }
-  for (const { declarations } of stylesheetRules(css).filter(
-    (rule) => rule.selector === ".hero-device",
-  ))
-    assert.doesNotMatch(declarations, /max-block-size:/, "height must follow the device ratio");
-  for (const [width, height] of [
-    [305, 568],
-    [320, 568],
-    [360, 740],
-    [375, 667],
-    [768, 1024],
-    [1024, 768],
-    [1280, 720],
-    [1352, 762],
-    [1440, 900],
-    [1920, 1080],
-  ]) {
-    const top = width <= 640 ? 96 : 112;
-    const deviceWidth = Math.min(390, ((height - top - 64) * 9) / 19.5, width - 64);
-    const deviceHeight = (deviceWidth * 19.5) / 9;
-    const scale = (deviceWidth - 2 * 4) / 390;
-    assert.ok(scale > 0 && scale <= 1);
-    assert.ok(845 * scale <= deviceHeight - 2 * 4, "the full logical screen fits inside the bezel");
-    assert.ok(
-      273 * scale <= (390 - 2 * 16 - 2 * 24) * scale,
-      "the full action row fits the inset card",
-    );
-    assert.ok(Math.abs(deviceHeight / deviceWidth - 19.5 / 9) < 1e-12);
-    assert.ok(top - (width <= 640 ? 80 : 96) >= 8, "clearance below the fixed header");
-    assert.ok(
-      top + deviceHeight + 60 <= height - 4,
-      `${width}x${height} reserves bottom clearance`,
-    );
-  }
-});
-
-test("the hero keeps three phones at phone width and holds no floating card, carousel or pager", () => {
-  const hero = readFileSync("src/components/Hero.astro", "utf8");
-  assert.equal((hero.match(/class="hero-phone hero-phone-/g) ?? []).length, 3);
-  assert.doesNotMatch(
-    css,
-    /hero-products|\.hero-side(?![-\w])|hero-pager|hero-phrase|carousel-segment|carousel-marker/,
-  );
-  assert.doesNotMatch(hero, /id="hero-playback"/);
-});
-
-test("pinning and staggered feature motion use verified APIs and expose their static end state", () => {
-  const source = readFileSync("src/scripts/landing-motion.ts", "utf8");
-  assert.equal(
-    (source.match(/media\.add\(/g) ?? []).length - 1,
-    (source.match(/prefers-reduced-motion: no-preference/g) ?? []).length,
-  );
-  assert.match(source, /pin:\s*true/);
-  assert.match(source, /bottom[^}]*\+ 16/);
-  assert.match(source, /end:\s*"\+=560"/);
-  assert.match(css, /\.hero-pin-range\s*\{\s*padding-block-end:\s*560px/s);
-  assert.match(source, /\[data-composition-card\]/);
-  assert.doesNotMatch(source, /\bscale\s*:/);
-  assert.match(source, /stagger: 0\.12/);
-  assert.match(source, /scrub: true/);
-  assert.match(source, /media\.revert\(\)/);
-  assert.match(source, /lenis\.destroy\(\)/);
-  assert.match(
-    css,
-    /\[data-composition-card\]\s*\{\s*transform:\s*none !important;\s*opacity:\s*1 !important/,
-  );
-  const frame = css.match(/\.example-card\s*\{([^}]+)\}/)?.[1];
-  assert.doesNotMatch(frame, /background|box-shadow/);
-});
-
-test("back to top appears past the hero and yields to footer links and consent", async () => {
-  for (const reduced of [false, true]) {
-    let intersection,
-      mutation,
-      scrolled,
-      focused = false;
-    const events = new Map(),
-      hero = {},
-      footer = {},
-      banner = { hidden: true },
-      button = { hidden: true, addEventListener: (name, fn) => events.set(name, fn) };
-    const sandbox = {
-      exports: {},
-      document: {
-        getElementById: (id) => ({ hero, "back-to-top": button, "consent-banner": banner })[id],
-        querySelector: (selector) =>
-          selector === ".product-footer"
-            ? footer
-            : {
-                focus() {
-                  focused = true;
-                },
-              },
-      },
-      window: {
-        matchMedia: () => ({ matches: reduced }),
-        scrollTo: (options) => {
-          scrolled = options;
-        },
-        addEventListener() {},
-        setTimeout: () => 0,
-        clearTimeout() {},
-      },
-      IntersectionObserver: class {
-        constructor(fn) {
-          intersection = fn;
-        }
-        observe() {}
-      },
-      MutationObserver: class {
-        constructor(fn) {
-          mutation = fn;
-        }
-        observe() {}
-      },
-    };
-    const transpile = (file) =>
-      ts.transpileModule(readFileSync(file, "utf8"), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS },
-      }).outputText;
-    const scroll = {};
-    vm.runInNewContext(
-      `(function (exports) {${transpile("src/scripts/programmatic-scroll.ts")}})`,
-      sandbox,
-    )(scroll);
-    sandbox.require = () => scroll;
-    vm.runInNewContext(transpile("src/scripts/back-to-top.ts"), sandbox);
-    intersection([{ target: hero, isIntersecting: true, boundingClientRect: { bottom: 600 } }]);
-    assert.equal(button.hidden, true);
-    intersection([{ target: hero, isIntersecting: false, boundingClientRect: { bottom: -1 } }]);
-    assert.equal(button.hidden, false);
-    intersection([{ target: footer, isIntersecting: true }]);
-    assert.equal(button.hidden, true);
-    intersection([{ target: footer, isIntersecting: false }]);
-    assert.equal(button.hidden, false);
-    banner.hidden = false;
-    mutation();
-    assert.equal(button.hidden, true);
-    banner.hidden = true;
-    mutation();
-    assert.equal(button.hidden, false);
-    events.get("click")();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(scrolled.top, 0);
-    assert.equal(scrolled.behavior, reduced ? "instant" : "smooth");
-    assert.equal(focused, true);
-  }
-  assert.match(css, /\.back-to-top\s*\{[^}]*inline-size:\s*48px;[^}]*block-size:\s*48px/);
-});
-
-test("phone content has no vertical scroller or viewport-dependent thread cap", () => {
-  for (const rule of stylesheetRules(css)) {
-    if (!/\.phone-/.test(rule.selector)) continue;
-    assert.doesNotMatch(rule.declarations, /overflow-y:\s*(?:auto|scroll)|max-block-size:/);
-  }
-  assert.doesNotMatch(readFileSync("src/components/Hero.astro", "utf8"), /data-lenis-prevent/);
-  assert.doesNotMatch(
-    readFileSync("src/scripts/landing-motion.ts", "utf8"),
-    /closest\("\.phone-carousel/,
-  );
-});
-
-test("the hero phones arrive on the scroll timeline with a 24px lift and no change of opacity", () => {
-  const motion = readFileSync("src/scripts/landing-motion.ts", "utf8");
-  const arrival = motion.slice(
-    motion.indexOf('".hero-phone .hero-device"'),
-    motion.indexOf("const rows ="),
-  );
-  assert.match(arrival, /\{ y: 24 \}/);
-  assert.match(arrival, /scrub: true/);
-  assert.doesNotMatch(arrival, /opacity/);
-  assert.doesNotMatch(motion, /updateHeroCarousel/);
-});
-
-test("habit names preserve word boundaries across every surface", () => {
-  const rules = [...css.matchAll(/([^{}]+)\{([^{}]+)\}/g)].filter(([, selectors]) =>
-    /\.habit-name\b/.test(selectors),
-  );
-  assert.ok(rules.length);
-  for (const [, selectors, declarations] of rules) {
-    assert.doesNotMatch(declarations, /word-break:\s*break-all/, selectors);
-    for (const [, value] of declarations.matchAll(/overflow-wrap:\s*([^;]+);/g)) {
-      assert.equal(value, "normal", selectors);
-    }
-  }
-});
-
-test("a failed motion import keeps every interaction listener for retry", async () => {
-  const h = harness();
-  h.paint();
-  const pending = h.listeners.get("wheel")();
-  await h.reject();
-  await pending;
-  for (const name of ["scroll", "wheel", "touchstart", "keydown"])
-    assert.equal(h.listeners.has(name), true);
-  const retry = h.listeners.get("scroll")();
-  await h.resolve();
-  await retry;
-  assert.equal(h.result.imports, 2);
-  assert.equal(h.result.mounts, 1);
-  for (const name of ["scroll", "wheel", "touchstart", "keydown"])
-    assert.equal(h.listeners.has(name), false);
-});
-
-test("composition fitting reads app height once and finishes all reads before folding", () => {
-  const { fitComposition } = compositionFitHarness();
-  for (const calendar of [false, true]) {
-    const c = measuredComposition({ height: calendar ? 1000 : 488, calendar });
-    const read = c.app.getBoundingClientRect;
-    let reads = 0;
-    let wrote = false;
-    c.app.getBoundingClientRect = () => {
-      assert.equal(wrote, false, "no app layout read follows a fold write");
-      reads++;
-      return read();
-    };
-    for (const item of [...c.cells, c.secondary]) {
-      const write = item.setAttribute.bind(item);
-      item.setAttribute = (name) => {
-        wrote = true;
-        write(name);
-      };
-    }
-    fitComposition(c.app, 320, 568);
-    assert.equal(reads, 1);
-  }
-});
-
-test("measured calendar, metrics and breakdown fixtures preserve their folded sets", () => {
-  const { fitComposition } = compositionFitHarness();
-  const fixtures = [
-    { name: "calendar", height: 720, calendar: true },
-    { name: "metrics", height: 488, calendar: false },
-    { name: "breakdown", height: 512, calendar: false },
-  ];
-  for (const fixture of fixtures) {
-    for (const [height, weeks, secondary] of [
-      [568, [0, 1, 2, 4, 5], true],
-      [720, [0, 1, 4, 5], false],
-      [900, [], false],
-    ]) {
-      const c = measuredComposition(fixture);
-      fitComposition(c.app, 320, height);
-      assert.deepEqual(
-        [
-          ...new Set(
-            c.cells.filter((cell) => cell.folded).map((cell) => Number(cell.dataset.calendarWeek)),
-          ),
-        ],
-        fixture.calendar ? weeks : [],
-        `${fixture.name} at ${height}`,
-      );
-      assert.equal(c.secondary.folded, secondary, `${fixture.name} at ${height}`);
-    }
-  }
-});
-
-const copyTables = {};
-vm.runInNewContext(
-  ts.transpileModule(readFileSync("src/i18n/translations.ts", "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText,
-  { exports: copyTables },
-);
-
-function heroRuleAt(selector, width) {
-  const pixels = (value, unit) => Number(value) * (unit === "rem" ? 16 : 1);
-  const applies = (condition) =>
-    condition
-      .replace(/^@media\s*/, "")
-      .split(/\s+and\s+/)
-      .every((feature) => {
-        const [, name, value, unit] =
-          feature.match(/^\((max-width:|min-width:|width\s*<|width\s*>=)\s*([\d.]+)(px|rem)\)$/) ??
-          [];
-        assert.ok(name, `unhandled hero media condition: ${condition}`);
-        const bound = pixels(value, unit);
-        if (name === "max-width:") return width <= bound;
-        if (name.startsWith("width") && name.endsWith("<")) return width < bound;
-        return width >= bound;
-      });
-  const declarations = {};
-  for (const rule of stylesheetRules(css)) {
-    if (rule.selector !== selector || !rule.conditions.every(applies)) continue;
-    for (const [, property, value] of rule.declarations.matchAll(/([\w-]+):\s*([^;]+);/g))
-      declarations[property] = value.trim();
-  }
-  return declarations;
-}
-
-function labelCeiling(label, fontSize) {
-  const advance = (character) =>
-    /[\s'.,!:;()|iíjlI]/.test(character)
-      ? 0.32
-      : /[rtf1/-]/.test(character)
-        ? 0.42
-        : /[mwMW@%]/.test(character)
-          ? 0.98
-          : /[A-ZÀ-Ý0-9]/.test(character)
-            ? 0.78
-            : 0.64;
-  return [...label].reduce((width, character) => width + advance(character), 0) * fontSize;
-}
-
-test("the hero actions sit on one line or one stack at every audited width, never wrapped", () => {
-  const pill = readFileSync("src/components/PillButton.astro", "utf8");
-  assert.match(pill, /whitespace-nowrap/);
-  const [, padding, fontSize] = pill.match(
-    /md: "pill-md h-\[50px\] px-\[(\d+)px\] text-\[(\d+)px\]/,
-  );
-  const hero = readFileSync("src/components/Hero.astro", "utf8");
-  const downloadKeys = Object.fromEntries(
-    [
-      ...hero.matchAll(
-        /<span data-hero-download-label="([\w-]+)"([^>]*)>\s*(?:<PlatformMark [^>]*\/>)?(?:<Copy name="([^"]+)")?/g,
-      ),
-    ].map(([, system, attributes, copy]) => [
-      system,
-      copy ?? attributes.match(/data-i18n="([^"]+)"/)?.[1],
-    ]),
-  );
-  assert.deepEqual(Object.keys(downloadKeys), [
-    "any",
-    "mac",
-    "mac-unreported",
-    "windows",
-    "android",
-    "iphone",
-  ]);
-  const tableFor = (language) => ({
-    ...copyTables.translations[language],
-    ...copyTables.landingCopy[language],
-  });
-  for (const language of ["en", "pt-BR"]) {
-    const copy = tableFor(language);
-    const markWidth = (system) => (/^(?:mac|windows)/.test(system) ? 1.5 * Number(fontSize) : 0);
-    const pillWidth = (key, system) => {
-      assert.ok(copy[key], `${language} ${key}`);
-      return labelCeiling(copy[key], Number(fontSize)) + markWidth(system) + 2 * Number(padding);
-    };
-    for (const width of [320, 412, 768, 1280, 1440]) {
-      const actions = heroRuleAt(".hero-actions", width);
-      const controls = heroRuleAt(".hero-controls", width);
-      assert.equal(actions.display, "flex");
-      assert.doesNotMatch(actions["flex-wrap"] ?? "nowrap", /^wrap/);
-      const available = width - 2 * Number.parseFloat(controls["padding-inline"]);
-      const gap = Number.parseFloat(actions.gap);
-      for (const [system, key] of Object.entries(downloadKeys)) {
-        const pair = [pillWidth("hero.cta", "app"), pillWidth(key, system)];
-        const needed = /column/.test(actions["flex-direction"] ?? "row")
-          ? Math.max(...pair)
-          : pair[0] + gap + pair[1];
-        assert.ok(
-          needed <= available,
-          `${language} at ${width}px: Open Orbit and the ${system} download need ${Math.ceil(needed)}px of ${available}px`,
-        );
-      }
-      assert.ok(labelCeiling(copy["hero.downloads"], 16) + 4 + 16 <= available);
-    }
-  }
 });

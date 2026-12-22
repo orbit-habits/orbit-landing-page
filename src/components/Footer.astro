@@ -1,0 +1,41 @@
+---
+import Logo from "./Logo.astro";
+import Text from "./Text.astro";
+import { appUrl } from "../config/links";
+
+interface Props {
+  home: boolean;
+}
+---
+
+<footer class="dark">
+  <div class="in">
+    <div class="foot">
+      <div>
+        <Logo href={Astro.props.home ? "#hero" : "/"} />
+        <Text as="p" name="footer.description" />
+      </div>
+      <nav aria-labelledby="foot-product">
+        <Text as="h3" aria-level="2" name="footer.product" id="foot-product" />
+        <Text as="a" name="header.cta" href={appUrl} data-app-entry />
+      </nav>
+      <nav aria-labelledby="foot-legal">
+        <Text as="h3" aria-level="2" name="footer.legal" id="foot-legal" />
+        <Text as="a" name="footer.privacy" href={`${appUrl}/privacy`} />
+        <Text as="a" name="footer.terms" href={`${appUrl}/terms`} />
+        <Text
+          as="button"
+          name="consent.manage"
+          id="cookies"
+          type="button"
+          aria-controls="consent"
+        />
+      </nav>
+    </div>
+    <div class="legal">
+      <Text as="p" name="footer.controller" />
+      <p><Text as="a" name="footer.requests" href="mailto:contact@useorbit.org" /></p>
+      <p translate="no">© Orbit</p>
+    </div>
+  </div>
+</footer>

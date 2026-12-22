@@ -1,134 +1,150 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { runnerImport } from "vite";
-import { documentFrom } from "./lib/mini-dom.mjs";
+import { openPage } from "./lib/mini-dom.mjs";
 
-const viteOptions = { configFile: false, envPrefix: "PUBLIC_", logLevel: "silent" };
+const html = readFileSync("dist/index.html", "utf8");
+/** The spaces that Intl writes in a price are no-break spaces. */
+const read = (element) => element.textContent.replace(/\s+/g, " ").trim();
 
-function interactive(element) {
-  element.click = () => element.dispatch("click");
-  element.key = (key) =>
-    element.dispatch("keydown", {
-      key,
-      prevented: false,
-      preventDefault() {
-        this.prevented = true;
-      },
-    });
-  return element;
-}
-
-async function builtPricing(language, { withPricing = true } = {}) {
-  const document = documentFrom(readFileSync("dist/index.html", "utf8"));
-  let cookie = `orbit_lang=${language}`;
-  Object.defineProperty(document, "cookie", {
-    get: () => cookie,
-    set: (value) => (cookie = value),
-  });
-  document.getElementById = (id) => document.querySelector(`[id="${id}"]`);
-  const listeners = new Map();
-  Object.assign(globalThis, {
-    document,
-    window: {
-      addEventListener: (name, callback) => listeners.set(name, callback),
-      dispatchEvent: (event) => listeners.get(event.type)?.(),
-    },
-  });
-  Object.defineProperty(globalThis, "navigator", {
-    value: { language: "en-US" },
-    configurable: true,
-  });
-  await runnerImport("/src/scripts/i18n.ts", viteOptions);
-  if (withPricing) await runnerImport("/src/scripts/pricing.ts", viteOptions);
-  const toggle = interactive(document.getElementById("lang-toggle"));
-  const options = document.querySelectorAll("[data-billing-period]").map(interactive);
+function builtPricing(language, { withPlans = true, reduced = false } = {}) {
+  const page = openPage(html, { cookie: `orbit_lang=${language}`, reduced });
+  page.load("src/scripts/i18n.ts");
+  if (withPlans) page.load("src/scripts/plans.ts");
   return {
-    document,
-    options,
-    changeLanguage(next) {
-      while (document.documentElement.lang !== next) toggle.click();
+    ...page,
+    options: page.all("[data-period]"),
+    price: () => read(page.byId("price")),
+    bill: () => read(page.byId("bill")),
+    saving: () => read(page.one('[data-t="price.saving"]')),
+    speak(next) {
+      while (page.document.documentElement.lang !== next) page.byId("lang").click();
     },
   };
 }
 
-test("the built free plan title and caption follow the language toggle", async () => {
-  const page = await builtPricing("en");
-  const pricing = page.document.querySelector('[id="pricing"]');
-  const title = pricing.querySelector('[data-i18n="plan.free"]');
-  assert.ok(title, "the free plan heading uses a localized plan name");
-  const caption = pricing.querySelector('[data-copy-en="For getting started."]');
-  for (const language of ["en", "pt-BR", "en"]) {
-    page.changeLanguage(language);
-    assert.equal(title.textContent, language === "pt-BR" ? "Grátis" : "Free");
-    assert.equal(
-      caption.textContent,
-      language === "pt-BR" ? "Para começar." : "For getting started.",
+const PRICES = [
+  {
+    language: "en",
+    year: ["$0.19/day", "$69.99 billed yearly"],
+    month: ["$0.33/day", "$9.99 billed monthly"],
+    saving: "-41%",
+    label: "Yearly, save 41%",
+    free: ["Free", "For getting started.", "$0"],
+  },
+  {
+    language: "pt-BR",
+    year: ["R$ 0,55/dia", "R$ 199 cobrados por ano"],
+    month: ["R$ 1,00/dia", "R$ 29,90 cobrados por mês"],
+    saving: "-44%",
+    label: "Anual, economize 44%",
+    free: ["Grátis", "Para começar.", "R$ 0"],
+  },
+];
+
+test("the built free plan follows the language toggle", () => {
+  const page = builtPricing("en");
+  const plan = page.byId("plan-free");
+  for (const { language, free } of [...PRICES, PRICES[0]]) {
+    page.speak(language);
+    assert.deepEqual(
+      ["h3", "p", ".price b"].map((part) => read(plan.querySelector(part))),
+      free,
     );
   }
 });
 
-test("the built billing arrows wrap selection and focus, Home and End select endpoints, and Tab stays native", async () => {
-  const { document, options } = await builtPricing("en");
+test("the built billing arrows wrap selection and focus, Home and End select endpoints, and Tab stays native", () => {
+  const page = builtPricing("en");
+  const { options, document } = page;
   assert.equal(options.length, 2);
+  assert.equal(options[0].parentElement.getAttribute("role"), "radiogroup");
+  assert.ok(options[0].parentElement.getAttribute("aria-label"));
+  const assertChosen = (index) => {
+    options.forEach((option, i) => {
+      assert.equal(option.getAttribute("role"), "radio");
+      assert.equal(option.getAttribute("aria-checked"), String(i === index));
+      assert.equal(option.tabIndex, i === index ? 0 : -1);
+    });
+  };
+  assertChosen(0);
   for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
-    options[0].click();
-    assert.equal(options[0].key(key).prevented, true);
-    assert.equal(options[1].getAttribute("aria-checked"), "true");
-    assert.equal(document.activeElement, options[1]);
-    assert.equal(options[1].tabIndex, 0);
-    assert.equal(options[0].tabIndex, -1);
-    assert.equal(options[1].key(key).prevented, true);
-    assert.equal(options[0].getAttribute("aria-checked"), "true");
-    assert.equal(document.activeElement, options[0]);
+    for (const [from, to] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      assert.equal(page.press(key, options[from]).defaultPrevented, true);
+      assertChosen(to);
+      assert.equal(document.activeElement, options[to]);
+    }
   }
-  options[0].key("End");
-  assert.equal(options[1].getAttribute("aria-checked"), "true");
-  options[1].key("Home");
-  assert.equal(options[0].getAttribute("aria-checked"), "true");
-  assert.equal(options[0].key("Tab").prevented, false);
+  page.press("End", options[0]);
+  assertChosen(1);
+  page.press("Home", options[1]);
+  assertChosen(0);
+  assert.equal(page.press("Tab", options[0]).defaultPrevented, false);
+  assertChosen(0);
 });
 
-test("every built billing period shows its configured daily price and actual billed total", async () => {
-  const page = await builtPricing("en");
-  const { module: prices } = await runnerImport("/src/config/pricing-copy.ts", viteOptions);
-  const field = (name) => page.document.querySelector(`[${name}]`);
-  const [yearlyOption] = page.options;
-  assert.equal(yearlyOption.getAttribute("data-billing-period"), "yearly");
-  assert.equal(yearlyOption.querySelectorAll("[data-billing-saving]").length, 1);
-  assert.equal(yearlyOption.querySelectorAll('[data-copy-en="Recommended"]').length, 0);
-  for (const [language, yearly, monthly, totalYearly, totalMonthly] of [
-    ["en", "$0.19/day", "$0.33/day", "$69.99 billed yearly", "$9.99 billed monthly"],
-    ["pt-BR", "R$ 0,55/dia", "R$ 1,00/dia", "R$ 199 cobrados por ano", "R$ 29,90 cobrados por mês"],
-  ]) {
-    page.changeLanguage(language);
-    assert.equal(prices.pricingFor(language, "yearly").primary, yearly);
-    assert.equal(prices.pricingFor(language, "monthly").primary, monthly);
-    page.options[0].click();
-    assert.equal(field("data-pro-price").textContent, yearly);
-    assert.equal(field("data-billed-total").textContent, totalYearly);
-    page.options[1].click();
-    assert.equal(field("data-pro-price").textContent, monthly);
-    assert.equal(field("data-billed-total").textContent, totalMonthly);
-    assert.equal(field("data-billed-total").hidden, false);
-    assert.equal(
-      field("data-billing-saving").textContent,
-      prices.pricingFor(language, "yearly").savingShort,
-    );
-    assert.equal(field("data-plan-recommendation").hidden, false);
-    page.options[0].click();
-    assert.equal(field("data-plan-recommendation").hidden, false);
+test("every built billing period shows its configured daily price and actual billed total", () => {
+  const page = builtPricing("en");
+  const [year, month] = page.options;
+  assert.deepEqual(
+    page.options.map((option) => option.dataset.period),
+    ["year", "month"],
+  );
+  assert.equal(year.querySelectorAll('[data-t="price.saving"]').length, 1);
+  assert.equal(month.querySelectorAll("em").length, 0);
+  for (const prices of PRICES) {
+    page.speak(prices.language);
+    for (const [option, period] of [
+      [month, "month"],
+      [year, "year"],
+    ]) {
+      option.click();
+      page.wait(1000);
+      assert.deepEqual([page.price(), page.bill()], prices[period]);
+      assert.equal(page.saving(), prices.saving);
+      assert.equal(year.getAttribute("aria-label"), prices.label);
+    }
   }
 });
 
-test("the built page paints every price the pricing script writes in the visitor's language without that script", async () => {
-  const { module: prices } = await runnerImport("/src/config/pricing-copy.ts", viteOptions);
-  for (const language of ["en", "pt-BR"]) {
-    const { document } = await builtPricing(language, { withPricing: false });
-    const yearly = prices.pricingFor(language, "yearly");
-    const field = (name) => document.querySelector(`[${name}]`);
-    assert.equal(field("data-pro-price").textContent, yearly.primary, language);
-    assert.equal(field("data-billed-total").textContent, yearly.billed, language);
-    assert.equal(field("data-billing-saving").textContent, yearly.savingShort, language);
+test("a chosen period stays chosen when the language changes", () => {
+  const page = builtPricing("en");
+  page.options[1].click();
+  page.wait(1000);
+  page.speak("pt-BR");
+  assert.deepEqual([page.price(), page.bill()], PRICES[1].month);
+  assert.equal(page.options[1].getAttribute("aria-checked"), "true");
+});
+
+test("the price changes when the coin of the scene lands, and at once with less motion", () => {
+  const page = builtPricing("en");
+  page.options[1].click();
+  page.wait(419);
+  assert.equal(page.price(), PRICES[0].year[0]);
+  page.wait(1);
+  assert.equal(page.price(), PRICES[0].month[0]);
+  const calm = builtPricing("en", { reduced: true });
+  calm.options[1].click();
+  calm.wait(0);
+  assert.equal(calm.price(), PRICES[0].month[0]);
+});
+
+test("fast changes of the period end on the last choice", () => {
+  const page = builtPricing("en");
+  page.options[1].click();
+  page.wait(100);
+  page.options[0].click();
+  page.wait(1000);
+  assert.deepEqual([page.price(), page.bill()], PRICES[0].year);
+});
+
+test("the built page paints every price in the visitor's language without the script of the plans", () => {
+  for (const { language, year, saving } of PRICES) {
+    const page = builtPricing(language, { withPlans: false });
+    assert.deepEqual([page.price(), page.bill()], year);
+    assert.equal(page.saving(), saving);
   }
 });

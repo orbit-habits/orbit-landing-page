@@ -1,0 +1,44 @@
+---
+import Said from "./Said.astro";
+import Text from "./Text.astro";
+import Title from "./Title.astro";
+import { hint } from "../i18n/attributes";
+---
+
+<section id="ios" class="shot light ios" aria-labelledby="ios-title">
+  <div class="in duo">
+    <canvas id="c-ios" aria-hidden="true"></canvas>
+    <div class="col">
+      <Said name="orbit.ios"><Text as="em" name="ios.soon" /></Said>
+      <Title name="ios.title" id="ios-title" />
+      <Text as="p" name="ios.desc" class="lead" />
+      <form id="waitlist" method="post" novalidate>
+        <Text as="label" name="ios.label" for="email" />
+        <div class="row">
+          <input
+            id="email"
+            name="email"
+            type="email"
+            maxlength="254"
+            autocomplete="email"
+            spellcheck="false"
+            required
+            {...hint("ios.placeholder")}
+            aria-describedby="waitlist-status waitlist-privacy"
+          />
+          <Text
+            as="button"
+            name="ios.button"
+            id="waitlist-send"
+            class="pill"
+            type="submit"
+            disabled
+          />
+        </div>
+        {import.meta.env.PUBLIC_TURNSTILE_SITE_KEY && <div id="waitlist-turnstile" />}
+        <p id="waitlist-status" role="status"></p>
+        <Text as="p" name="ios.privacy" id="waitlist-privacy" class="fine" />
+      </form>
+    </div>
+  </div>
+</section>

@@ -1,24 +1,11 @@
-import {
-  LANGUAGES,
-  pageTranslations,
-  waitlistTranslations,
-  type Language,
-} from "../i18n/translations";
-
-import { offersFor, formatPrice } from "../config/pricing";
+import { offersFor } from "../config/pricing";
+import { LANGUAGES, type Language } from "../i18n/translations";
+import { page, say, titleMarkup, type TextKey } from "./text";
 
 const COOKIE_KEY = "orbit_lang";
-const activeTranslations: Record<Language, Record<string, string>> = import.meta.env
-  .PUBLIC_IOS_APP_STORE_URL
-  ? { en: { ...pageTranslations.en }, "pt-BR": { ...pageTranslations["pt-BR"] } }
-  : {
-      en: { ...pageTranslations.en, ...waitlistTranslations.en },
-      "pt-BR": { ...pageTranslations["pt-BR"], ...waitlistTranslations["pt-BR"] },
-    };
 
-function isLanguage(value: string): value is Language {
-  return (LANGUAGES as readonly string[]).includes(value);
-}
+const isLanguage = (value: string): value is Language =>
+  (LANGUAGES as readonly string[]).includes(value);
 
 export function getLang(): Language {
   const cookie = document.cookie.split("; ").find((entry) => entry.startsWith(`${COOKIE_KEY}=`));
@@ -27,100 +14,46 @@ export function getLang(): Language {
   return navigator.language.startsWith("pt") ? "pt-BR" : "en";
 }
 
-function setLangCookie(lang: Language) {
+function remember(lang: Language) {
   document.cookie = `${COOKIE_KEY}=${lang}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax; Secure`;
 }
 
-function applyTranslations(lang: Language) {
-  document.documentElement.lang = lang;
-  const table = activeTranslations[lang];
-  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((element) => {
-    const key = element.getAttribute("data-i18n");
-    const value = key ? table[key] : undefined;
-    if (value !== undefined) {
-      if (element.textContent !== value) element.textContent = value;
-    } else if (import.meta.env.DEV) {
-      console.warn(`[i18n] Missing key "${key}" for "${lang}"`);
-    }
-  });
-  document.querySelectorAll<HTMLElement>("[data-i18n-placeholder]").forEach((element) => {
-    const key = element.getAttribute("data-i18n-placeholder");
-    const value = key ? table[key] : undefined;
-    if (value !== undefined && element.getAttribute("placeholder") !== value)
-      element.setAttribute("placeholder", value);
-  });
-  document.querySelectorAll<HTMLElement>("[data-copy-en]").forEach((element) => {
-    const value = (lang === "pt-BR" ? element.dataset.copyPt : element.dataset.copyEn) ?? "";
-    if (element.textContent !== value) element.textContent = value;
-  });
-  document.querySelectorAll<HTMLElement>("[data-copy-label-en]").forEach((element) => {
-    const value =
-      (lang === "pt-BR" ? element.dataset.copyLabelPt : element.dataset.copyLabelEn) ?? "";
-    if (element.getAttribute("aria-label") !== value) element.setAttribute("aria-label", value);
-  });
-  document.querySelectorAll<HTMLElement>("[data-price]").forEach((element) => {
-    const period = element.dataset.price;
-    if (period === "monthly" || period === "yearly" || period === "free") {
-      const value = formatPrice(lang, period);
-      if (element.textContent !== value) element.textContent = value;
-    }
-  });
-  applyAttributes(lang);
-  applyStructuredData(lang);
-  const label = document.getElementById("lang-label");
-  if (label) label.textContent = lang === "pt-BR" ? "pt-BR" : "EN";
-  const toggle = document.getElementById("lang-toggle");
-  if (toggle) {
-    toggle.setAttribute("aria-label", table["language.switch"]);
-  }
-}
-
-function applyAttributes(lang: Language) {
-  const table = activeTranslations[lang];
-  for (const [selector, keyAttribute, attribute] of [
-    ["[data-i18n-label]", "data-i18n-label", "aria-label"],
-    ["[data-i18n-content]", "data-i18n-content", "content"],
-  ]) {
-    document.querySelectorAll<HTMLElement>(selector).forEach((element) => {
-      const key = element.getAttribute(keyAttribute);
-      if (key && table[key] && element.getAttribute(attribute) !== table[key])
-        element.setAttribute(attribute, table[key]);
-    });
-  }
-}
-
-function applyStructuredData(lang: Language) {
-  const table = activeTranslations[lang];
+const each = (attribute: string, change: (element: HTMLElement, key: TextKey) => void) =>
   document
-    .querySelectorAll<HTMLScriptElement>('script[type="application/ld+json"]')
-    .forEach((script) => {
-      const data = JSON.parse(script.textContent || "{}");
-      if (data["@graph"]) {
-        for (const entry of data["@graph"]) {
-          if (entry.offers) {
-            entry.offers = offersFor(lang);
-            entry.description = table["meta.description"];
-          }
-        }
-      }
-      script.textContent = JSON.stringify(data);
-    });
+    .querySelectorAll<HTMLElement>(`[${attribute}]`)
+    .forEach((element) => change(element, element.getAttribute(attribute) as TextKey));
+
+function translateStructuredData() {
+  const script = document.querySelector('script[type="application/ld+json"]');
+  if (!script) return;
+  const data = JSON.parse(script.textContent || "{}");
+  for (const entry of data["@graph"] ?? []) {
+    if (!entry.offers) continue;
+    entry.offers = offersFor(page.lang);
+    entry.description = say("meta.description");
+  }
+  script.textContent = JSON.stringify(data);
 }
 
-let currentLang = getLang();
-setLangCookie(currentLang);
-if (document.documentElement.lang !== currentLang) applyTranslations(currentLang);
-
-export function registerTranslations(
-  extra: Readonly<Record<Language, Readonly<Record<string, string>>>>,
-) {
-  for (const lang of LANGUAGES) Object.assign(activeTranslations[lang], extra[lang]);
-  if (currentLang !== "en") applyTranslations(currentLang);
+function speak(lang: Language) {
+  page.lang = lang;
+  document.documentElement.lang = lang;
+  each("data-t", (element, key) => {
+    if (/^H[12]$/.test(element.tagName)) element.innerHTML = titleMarkup(say(key));
+    else element.textContent = say(key);
+  });
+  each("data-label", (element, key) => element.setAttribute("aria-label", say(key)));
+  each("data-hint", (element, key) => element.setAttribute("placeholder", say(key)));
+  each("data-content", (element, key) => element.setAttribute("content", say(key)));
+  translateStructuredData();
 }
 
-document.getElementById("lang-toggle")?.addEventListener("click", () => {
-  currentLang = currentLang === "en" ? "pt-BR" : "en";
-  setLangCookie(currentLang);
-  applyTranslations(currentLang);
+const first = getLang();
+remember(first);
+if (document.documentElement.lang !== first) speak(first);
+
+document.getElementById("lang")?.addEventListener("click", () => {
+  speak(page.lang === "en" ? "pt-BR" : "en");
+  remember(page.lang);
   window.dispatchEvent(new CustomEvent("orbit:language-changed"));
 });

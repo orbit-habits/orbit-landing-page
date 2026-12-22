@@ -1,111 +1,81 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { parse } from "@astrojs/compiler";
 import { appStoreEntryUrl } from "../src/config/app-store.ts";
-import { documentFrom, moduleLoader } from "./lib/mini-dom.mjs";
+import { openPage } from "./lib/mini-dom.mjs";
 
-const source = readFileSync("dist/index.html", "utf8");
-const { ast } = await parse(source);
-const descendants = (node) => [node, ...(node.children ?? []).flatMap(descendants)];
-const nodes = descendants(ast);
-const attributes = (node) =>
-  Object.fromEntries((node.attributes ?? []).map(({ name, value }) => [name, value]));
-
-function guideBlink() {
-  const watchers = [];
-  const document = documentFrom(source);
-  const load = moduleLoader({
-    document,
-    IntersectionObserver: class {
-      targets = new Set();
-      constructor(callback, options) {
-        this.callback = callback;
-        this.options = options;
-        watchers.push(this);
-      }
-      observe(target) {
-        this.targets.add(target);
-      }
-      unobserve(target) {
-        this.targets.delete(target);
-      }
-    },
-  });
-  load("src/scripts/guide-blink.ts");
-  return {
-    watchers,
-    watched: () => watchers.flatMap((watcher) => [...watcher.targets]),
-    arrive(target) {
-      for (const watcher of watchers) {
-        if (watcher.targets.has(target)) watcher.callback([{ target, isIntersecting: true }]);
-      }
-    },
-  };
-}
+const storeUrl = appStoreEntryUrl(process.env.PUBLIC_IOS_APP_STORE_URL);
+const pages = ["index.html", "404.html", "waitlist-confirmed/index.html"];
+const open = (file, options) => openPage(readFileSync(`dist/${file}`, "utf8"), options);
 
 test("the hero phones are inert, hidden from assistive technology and hold no control", () => {
-  const fan = nodes.find((node) =>
-    (attributes(node).class ?? "").split(/\s+/).includes("hero-fan"),
-  );
-  assert.ok(fan);
-  assert.ok(Object.hasOwn(attributes(fan), "inert"));
-  assert.equal(attributes(fan)["aria-hidden"], "true");
-  const grid = descendants(fan).find((node) => "data-calendar-grid" in attributes(node));
-  const inGrid = new Set(descendants(grid));
-  for (const node of descendants(fan)) {
-    const own = attributes(node);
-    assert.equal(own.id, undefined);
-    assert.equal(Object.hasOwn(own, "data-app-entry"), false);
-    assert.equal(Object.hasOwn(own, "aria-live"), false);
-    assert.ok(!["a", "input", "select", "textarea", "form"].includes(node.name), node.name);
-    if (node.name === "button") assert.ok(inGrid.has(node), "a day cell is the only button");
+  for (const language of ["en", "pt-BR"]) {
+    const page = open("index.html", { cookie: `orbit_lang=${language}` });
+    page.load("src/scripts/cards.ts");
+    const fan = page.one("#hero .phones");
+    assert.ok(fan.hasAttribute("inert"));
+    assert.equal(fan.getAttribute("aria-hidden"), "true");
+    assert.ok(fan.textContent.length > 200, "the phones are drawn");
+    assert.equal(
+      fan.querySelectorAll("a, button, input, select, textarea, form, details, [tabindex]").length,
+      0,
+    );
+    for (const name of ["id", "data-app-entry", "aria-live", "role"])
+      assert.equal(fan.querySelectorAll(`[${name}]`).length, 0, name);
   }
 });
 
-test("each id appears once in the built page", () => {
-  const ids = nodes.map((node) => attributes(node).id).filter(Boolean);
-  const duplicated = ids.filter((id, index) => ids.indexOf(id) !== index);
-  assert.deepEqual(duplicated, []);
+for (const file of pages) {
+  test(`${file}: each id appears once, and each reference to an id has its element`, () => {
+    const page = open(file);
+    const ids = page.all("[id]").map((element) => element.id);
+    assert.deepEqual(
+      ids.filter((id, index) => ids.indexOf(id) !== index),
+      [],
+    );
+    for (const name of ["aria-controls", "aria-labelledby", "aria-describedby", "for"]) {
+      for (const element of page.all(`[${name}]`))
+        for (const id of element.getAttribute(name).split(/\s+/))
+          assert.ok(ids.includes(id), `${name}="${id}"`);
+    }
+  });
+
+  test(`${file}: every canvas is hidden from assistive technology or has a name, in both languages`, () => {
+    for (const language of ["en", "pt-BR"]) {
+      const page = open(file, { cookie: `orbit_lang=${language}` });
+      page.load("src/scripts/confirmed.ts");
+      page.load("src/scripts/i18n.ts");
+      const canvases = page.all("canvas");
+      assert.ok(canvases.length > 0);
+      for (const canvas of canvases) {
+        const hidden = canvas.getAttribute("aria-hidden") === "true";
+        const label = canvas.getAttribute("aria-label");
+        assert.equal(hidden, !label, canvas.id);
+        if (label) assert.equal(canvas.getAttribute("role"), "img", canvas.id);
+        assert.equal(canvas.textContent, "", canvas.id);
+      }
+    }
+  });
+}
+
+test("the scene of the hero says in words what it shows", () => {
+  const scene = open("index.html").byId("c-hero").getAttribute("aria-label");
+  for (const thing of ["shoe", "alarm clock", "pill bottle", "book", "glass of water", "plant"])
+    assert.ok(scene.includes(thing), thing);
 });
 
-test("the built page holds no interactive Orbit demo", () => {
+test("each guide line names Orbit as the speaker for assistive technology", () => {
+  const lines = open("index.html").all(".line-said");
   assert.equal(
-    nodes.some((node) => attributes(node).id === "orbit-demo"),
-    false,
+    lines.length,
+    storeUrl ? 3 : 4,
+    "the section guides with a line, without the waitlist guide once the App Store link is set",
   );
-  assert.equal(
-    nodes.some((node) => (attributes(node).class ?? "").split(/\s+/).includes("feature-phone")),
-    false,
-  );
-});
-
-test("a guide Orbit blinks once when it arrives and never before", () => {
-  const h = guideBlink();
-  const guides = nodes.filter((node) => "data-orbit-guide" in attributes(node));
-  assert.ok(
-    guides.length >= (appStoreEntryUrl(process.env.PUBLIC_IOS_APP_STORE_URL) ? 4 : 5),
-    "the hero and each section guide an Orbit",
-  );
-  const watched = h.watched();
-  assert.equal(watched.length, guides.length, "each guide waits for its arrival");
-  for (const guide of watched) {
-    assert.equal(guide.dataset.orbitBlink, undefined, "no guide blinks before it arrives");
+  for (const line of lines) {
+    const [speaker] = line.children;
+    assert.ok(speaker.classList.contains("unseen"));
+    assert.equal(speaker.getAttribute("translate"), "no");
+    assert.equal(speaker.textContent.trim(), "Orbit:");
+    assert.match(line.textContent.trim(), /^Orbit:\s+\S/);
   }
-  const [first, ...rest] = watched;
-  h.arrive(first);
-  assert.equal(first.dataset.orbitBlink, "", "the arriving guide starts its blink");
-  for (const guide of rest) assert.equal(guide.dataset.orbitBlink, undefined);
-  assert.ok(!h.watched().includes(first), "a guide blinks once and is not watched again");
-});
-
-test("the guide blink waits until the arrival has made the guide visible", () => {
-  const h = guideBlink();
-  const [watcher] = h.watchers.filter((entry) => entry.targets.size > 0);
-  assert.equal(
-    watcher.options.rootMargin,
-    "0px 0px -25% 0px",
-    "the band keeps the bottom quarter of the viewport out, where the arrival still holds the guide transparent",
-  );
-  assert.equal(watcher.options.threshold, 0.6);
 });

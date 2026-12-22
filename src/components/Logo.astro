@@ -1,0 +1,14 @@
+---
+import lockup from "../../public/brand/orbit-lockup.svg?raw";
+
+interface Props {
+  href: string;
+}
+
+const { href } = Astro.props;
+const drawing = lockup
+  .replace(/<title\b[^>]*>[\s\S]*?<\/title>|<desc>[\s\S]*?<\/desc>/g, "")
+  .replace(/\srole="img" aria-labelledby="[^"]*"/, ' aria-hidden="true"');
+---
+
+<a class="logo" href={href} aria-label="Orbit" translate="no" set:html={drawing} />

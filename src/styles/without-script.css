@@ -1,0 +1,19 @@
+#lang,
+#cookies,
+#downloads-toggle,
+.ride {
+  display: none;
+}
+#top.high {
+  background: var(--c1);
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+#top:focus-within nav {
+  display: flex;
+}
+#downloads-panel[hidden] {
+  display: grid !important;
+  position: static;
+  transform: none;
+  margin: 8px auto 0;
+}

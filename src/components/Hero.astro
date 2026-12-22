@@ -1,194 +1,63 @@
 ---
-import PillButton from "./PillButton.astro";
-import PhoneHeader from "./PhoneHeader.astro";
-import PhoneStatus from "./PhoneStatus.astro";
-import HabitRow from "./HabitRow.astro";
-import AiBlock from "./AiBlock.astro";
-import OrbitProduct from "./OrbitProduct.astro";
-import OrbitMascot from "./OrbitMascot.astro";
-import TrustStrip from "./TrustStrip.astro";
-import DownloadsPanel from "./DownloadsPanel.astro";
+import Downloads from "./Downloads.astro";
 import PlatformMark from "./PlatformMark.astro";
-import Copy from "./Copy.astro";
-import { translations } from "../i18n/translations";
+import Text from "./Text.astro";
+import Title from "./Title.astro";
 import { appStoreUrl } from "../config/app-store";
-import { buildNow } from "../config/product-examples";
-import { clockText } from "../scripts/clock-format";
-import { ArrowUp, ChevronLeft, ChevronRight, ChevronDown } from "@lucide/astro";
-interface Props {
-  appUrl: string;
-  googlePlayUrl: string;
-}
-const { appUrl, googlePlayUrl } = Astro.props;
-const en = translations.en;
-const todayDate = clockText("today", buildNow);
+import { appUrl } from "../config/links";
+import { label } from "../i18n/attributes";
+import { firstMarkup } from "../scripts/cards-markup";
+import { icon } from "../scripts/icons";
+
+const downloadLabels = [
+  { system: "mac", mark: "apple", name: "hero.download.mac" },
+  { system: "mac-unreported", mark: "apple", name: "hero.download.macUnreported" },
+  { system: "windows", mark: "windows", name: "hero.download.windows" },
+  { system: "android", mark: undefined, name: "footer.android" },
+  { system: "iphone", mark: "apple", name: appStoreUrl ? "download.appStore" : "hero.ios" },
+] as const;
 ---
 
-<section id="hero" class="hero" data-section="hero">
-  <div class="hero-copy">
-    <OrbitMascot size={128} class="hero-orbit" />
-    <h1 class="t-hero" data-i18n="hero.title">{en["hero.title"]}</h1>
-    <p class="hero-description" translate="no" data-i18n="hero.subtitle">{en["hero.subtitle"]}</p>
+<section id="hero" class="shot dark hero">
+  <canvas id="c-hero" role="img" {...label("hero.scene")}></canvas>
+  <Title as="h1" name="hero.title" />
+  <div class="write say" id="say">
+    <Text name="composer" id="typed" /><button type="button" id="send" {...label("hero.send")}
+      ><Fragment set:html={icon("up", 22, 2.4)} /></button
+    >
   </div>
-  <div class="hero-controls">
-    <div class="hero-actions">
-      <PillButton
-        href={appUrl}
-        appEntry
-        size="md"
-        analyticsEvent="hero_app_cta_clicked"
-        analyticsSurface="hero"
-        ><span translate="no" data-i18n="hero.cta">{en["hero.cta"]}</span></PillButton
-      >
-      <PillButton href="#downloads" variant="ghost" size="md" id="hero-download">
-        <span data-hero-download-label="any"><Copy name="download.label" /></span>
-        <span data-hero-download-label="mac" hidden
-          ><PlatformMark platform="apple" /><Copy name="hero.download.mac" /></span
-        >
-        <span data-hero-download-label="mac-unreported" hidden
-          ><PlatformMark platform="apple" /><Copy name="hero.download.macUnreported" /></span
-        >
-        <span data-hero-download-label="windows" hidden
-          ><PlatformMark platform="windows" /><Copy name="hero.download.windows" /></span
-        >
-        <span data-hero-download-label="android" hidden><Copy name="footer.android" /></span>
-        {
-          appStoreUrl ? (
-            <span data-hero-download-label="iphone" hidden>
-              <Copy name="download.appStore" />
-            </span>
-          ) : (
-            <span data-hero-download-label="iphone" hidden data-i18n="hero.ios">
-              {en["hero.ios"]}
-            </span>
-          )
-        }
-      </PillButton>
-    </div>
-    <div id="downloads" class="downloads-disclosure">
-      <button
-        type="button"
-        id="downloads-toggle"
-        class="text-link downloads-toggle"
-        aria-expanded="false"
-        aria-controls="downloads-panel"
-        data-analytics-event="download_list_opened"
-        data-analytics-surface="hero_all_downloads"
-      >
-        <Copy name="hero.downloads" /><span class="downloads-chevron" aria-hidden="true"
-          ><ChevronDown size={16} /></span
-        >
-      </button>
-      <DownloadsPanel googlePlayUrl={googlePlayUrl} appStoreUrl={appStoreUrl} />
-    </div>
+  <Text as="p" name="hero.subtitle" class="lead" />
+  <div class="actions">
+    <Text
+      as="a"
+      name="header.cta"
+      class="pill"
+      href={appUrl}
+      data-app-entry
+      data-analytics-event="hero_app_cta_clicked"
+      data-analytics-surface="hero"
+    />
+    <a class="pill line" id="hero-download" href="#downloads">
+      <Text name="download.label" data-hero-download-label="any" />
+      {
+        downloadLabels.map(({ system, mark, name }) => (
+          <span data-hero-download-label={system} hidden>
+            {mark && <PlatformMark platform={mark} />}
+            <Text name={name} />
+          </span>
+        ))
+      }
+    </a>
   </div>
-  <div class="hero-pin-range">
-    <div class="hero-stage" id="hero-stage">
-      <div class="hero-fan" aria-hidden="true" inert>
-        <div class="hero-phone hero-phone-left">
-          <div class="hero-device">
-            <div class="device-screen phone-light">
-              <div class="phone-screen">
-                <PhoneStatus />
-                <div class="phone-body">
-                  <div class="phone-slide">
-                    <PhoneHeader>
-                      <div class="phone-today-pager">
-                        <span class="phone-day-chevron"><ChevronLeft size={20} /></span>
-                        <div class="phone-today-date">
-                          <p class="phone-heading"><Copy name="product.today" /></p>
-                          <p class="product-caption">
-                            <span
-                              data-clock="today"
-                              data-copy-en={todayDate.en}
-                              data-copy-pt={todayDate["pt-BR"]}>{todayDate.en}</span
-                            >
-                          </p>
-                        </div>
-                        <span class="phone-day-chevron"><ChevronRight size={20} /></span>
-                      </div>
-                    </PhoneHeader>
-                    <div class="phone-content phone-today-content">
-                      <div class="proactive-line phone-today-orbit">
-                        <OrbitMascot size={16} />
-                        <p><Copy name="today.ai" /></p>
-                      </div>
-                      <div class="phone-today-habits">
-                        <HabitRow habit="water" timing="done" time="08:00" />
-                        <HabitRow habit="stretch" timing="done" />
-                        <HabitRow habit="walk" timing="todo" time="18:00" />
-                        <HabitRow habit="read" timing="todo" />
-                        <HabitRow habit="run" days={7} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="device-home"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="hero-phone hero-phone-center">
-          <div class="hero-device">
-            <div class="device-screen phone-light">
-              <div class="phone-screen">
-                <PhoneStatus />
-                <div class="phone-body">
-                  <div class="phone-slide">
-                    <PhoneHeader>
-                      <OrbitMascot size={16} />
-                      <p class="phone-heading" translate="no">Orbit</p>
-                    </PhoneHeader>
-                    <div class="phone-content hero-chat">
-                      <p class="chat-request t-body">
-                        <span class="chat-request-text"><Copy name="hero.week.request" /></span>
-                      </p>
-                      <AiBlock kind="metrics" />
-                    </div>
-                    <div class="chat-input-area">
-                      <div class="chat-composer hero-composer">
-                        <span class="chat-composer-field">
-                          <span class="hero-composer-text" data-i18n="ask.composer"
-                            >{en["ask.composer"]}</span
-                          >
-                        </span>
-                        <span class="chat-send"><ArrowUp size={20} /></span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="device-home"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="hero-phone hero-phone-right">
-          <div class="hero-device">
-            <div class="device-screen phone-light">
-              <div class="phone-screen">
-                <PhoneStatus />
-                <div class="phone-body">
-                  <div class="phone-slide">
-                    <PhoneHeader>
-                      <p class="phone-heading"><Copy name="product.calendar" /></p>
-                    </PhoneHeader>
-                    <div class="phone-content hero-calendar">
-                      <OrbitProduct kind="calendar" static />
-                    </div>
-                  </div>
-                </div>
-                <div class="device-home"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+  <Downloads />
+  <div class="fan">
+    <div
+      class="phones"
+      data-card="phones"
+      aria-hidden="true"
+      inert
+      set:html={firstMarkup.phones()}
+    />
+    <canvas id="c-phones" aria-hidden="true"></canvas>
   </div>
-  <TrustStrip />
 </section>
-
-<script>
-  import "../scripts/phone-screen";
-  import "../scripts/desktop-downloads";
-</script>
