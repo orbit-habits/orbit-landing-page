@@ -36,9 +36,10 @@ Landing page for Orbit, an AI that tracks habits. Orbit is the app, its AI and i
 - Each section has one scene, and the scene shows what the title says. The section of the three facts has one small scene for each fact.
 - A scene is a function of time. It repeats without an action of the visitor.
 - A scene stops when it is out of view.
-- Each scene has a still picture. Reduced motion shows only that picture.
+- Each scene has a still picture in the built HTML, in `src/assets/scenes/`, for a phone width and a computer width. It shows the first live frame, so the room is never empty. The live scene fades in over it, and then the picture goes away. A scene that does not load keeps its picture. Reduced motion shows only the picture of the still second.
+- After a change of a scene, of the size of a canvas or of a card that a scene follows, run `node tools/render-stills.mjs` and commit the pictures. The hero picture loads first, and the others load when they come near.
 - One button on each page pauses all the motion and starts it again. New motion obeys this button.
-- The page stays complete without WebGL and without JavaScript. Put each word, link and price in the built HTML.
+- The page stays complete without WebGL and without JavaScript. Put each word, link and price in the built HTML. The still pictures stay in the page then, and the room of each scene stays open.
 - A canvas with no information of its own has `aria-hidden="true"`. The canvas of the hero has a label in both languages.
 - The files in `src/scene/things/` hold the shapes of the six objects and the fall of the hero. A program wrote them. Never edit them by hand.
 

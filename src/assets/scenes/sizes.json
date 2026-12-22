@@ -1,0 +1,82 @@
+{
+  "c-hero": {
+    "phone": [390, 253],
+    "desktop": [1440, 270]
+  },
+  "c-phones": {
+    "phone": [390, 604],
+    "desktop": [1440, 699]
+  },
+  "c-free": {
+    "phone": [342, 120],
+    "desktop": [325, 150]
+  },
+  "c-ok": {
+    "phone": [342, 120],
+    "desktop": [325, 150]
+  },
+  "c-where": {
+    "phone": [342, 120],
+    "desktop": [325, 150]
+  },
+  "c-title": {
+    "phone": [390, 130],
+    "desktop": [1440, 234]
+  },
+  "c-week": {
+    "phone": [390, 263],
+    "desktop": [1440, 400]
+  },
+  "c-calendar-back": {
+    "phone": [390, 632],
+    "desktop": [1440, 747]
+  },
+  "c-calendar": {
+    "phone": [390, 632],
+    "desktop": [1440, 747]
+  },
+  "c-metrics": {
+    "phone": [390, 450],
+    "desktop": [1440, 533]
+  },
+  "c-breakdown": {
+    "phone": [390, 600],
+    "desktop": [1440, 424]
+  },
+  "c-streak": {
+    "phone": [390, 200],
+    "desktop": [1440, 320]
+  },
+  "c-goal": {
+    "phone": [390, 222],
+    "desktop": [1440, 329]
+  },
+  "c-awards": {
+    "phone": [390, 535],
+    "desktop": [1440, 470]
+  },
+  "c-plans": {
+    "phone": [390, 188],
+    "desktop": [1440, 232]
+  },
+  "c-ios": {
+    "phone": [342, 250],
+    "desktop": [496, 380]
+  },
+  "c-faq": {
+    "phone": [342, 150],
+    "desktop": [496, 200]
+  },
+  "c-final": {
+    "phone": [390, 230],
+    "desktop": [1440, 360]
+  },
+  "c-lost": {
+    "phone": [342, 236],
+    "desktop": [1296, 252]
+  },
+  "c-done": {
+    "phone": [342, 236],
+    "desktop": [1296, 252]
+  }
+}

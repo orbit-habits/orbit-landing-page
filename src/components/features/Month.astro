@@ -1,4 +1,5 @@
 ---
+import Scene from "../Scene.astro";
 import Card from "../Card.astro";
 import Title from "../Title.astro";
 ---
@@ -7,9 +8,9 @@ import Title from "../Title.astro";
   <div class="in mid">
     <Title name="example.calendar" />
     <div class="stage halo">
-      <canvas id="c-calendar-back" aria-hidden="true"></canvas>
+      <Scene id="c-calendar-back" aria-hidden="true" />
       <Card name="month" />
-      <canvas id="c-calendar" class="over" aria-hidden="true"></canvas>
+      <Scene id="c-calendar" class="over" aria-hidden="true" />
     </div>
   </div>
 </section>

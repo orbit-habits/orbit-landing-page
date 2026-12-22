@@ -1,4 +1,5 @@
 ---
+import Scene from "./Scene.astro";
 import Said from "./Said.astro";
 import Text from "./Text.astro";
 import Title from "./Title.astro";
@@ -7,7 +8,7 @@ import { hint } from "../i18n/attributes";
 
 <section id="ios" class="shot light ios" aria-labelledby="ios-title">
   <div class="in duo">
-    <canvas id="c-ios" aria-hidden="true"></canvas>
+    <Scene id="c-ios" aria-hidden="true" />
     <div class="col">
       <Said name="orbit.ios"><Text as="em" name="ios.soon" /></Said>
       <Title name="ios.title" id="ios-title" />

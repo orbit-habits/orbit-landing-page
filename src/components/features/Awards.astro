@@ -1,4 +1,5 @@
 ---
+import Scene from "../Scene.astro";
 import Card from "../Card.astro";
 import Title from "../Title.astro";
 ---
@@ -9,7 +10,7 @@ import Title from "../Title.astro";
     <div class="stage duo">
       <div class="room" id="gift"></div>
       <Card name="awards" />
-      <canvas id="c-awards" class="over" aria-hidden="true"></canvas>
+      <Scene id="c-awards" class="over" aria-hidden="true" />
     </div>
   </div>
 </section>

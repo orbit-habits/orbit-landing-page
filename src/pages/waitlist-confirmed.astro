@@ -1,4 +1,5 @@
 ---
+import Scene from "../components/Scene.astro";
 import Text from "../components/Text.astro";
 import Title from "../components/Title.astro";
 import { appStoreUrl } from "../config/app-store";
@@ -12,7 +13,7 @@ register(confirmedTranslations);
 
 <Layout titleKey="meta.confirmed">
   <section class="shot light alone">
-    <canvas id="c-done" aria-hidden="true"></canvas>
+    <Scene id="c-done" aria-hidden="true" />
     <div id="confirmed-ok">
       <Title as="h1" name="waitlistConfirmed.ok.title" class="huge" />
       <Text

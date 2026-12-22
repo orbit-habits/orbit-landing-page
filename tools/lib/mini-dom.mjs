@@ -111,6 +111,12 @@ export class MiniElement extends Target {
   get children() {
     return this.#node.childNodes.filter((child) => child.tagName).map(this.#page.wrap);
   }
+  remove() {
+    const parent = this.#node.parentNode;
+    if (!parent) return;
+    parent.childNodes.splice(parent.childNodes.indexOf(this.#node), 1);
+    this.#node.parentNode = null;
+  }
   get isConnected() {
     for (let node = this.#node; node; node = node.parentNode)
       if (node === this.#page.tree) return true;

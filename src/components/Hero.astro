@@ -1,4 +1,5 @@
 ---
+import Scene from "./Scene.astro";
 import Downloads from "./Downloads.astro";
 import PlatformMark from "./PlatformMark.astro";
 import Text from "./Text.astro";
@@ -16,11 +17,24 @@ const downloadLabels = [
   { system: "android", mark: undefined, name: "footer.android" },
   { system: "iphone", mark: "apple", name: appStoreUrl ? "download.appStore" : "hero.ios" },
 ] as const;
+
+const shapes = Object.values(
+  import.meta.glob<string>("../scene/things/*.bin", {
+    eager: true,
+    query: "?url",
+    import: "default",
+  }),
+);
 ---
 
+{
+  shapes.map((href) => (
+    <link rel="preload" as="fetch" href={href} crossorigin="anonymous" fetchpriority="low" />
+  ))
+}
 <section id="hero" class="shot dark hero">
   <div class="first">
-    <canvas id="c-hero" role="img" {...label("hero.scene")}></canvas>
+    <Scene id="c-hero" eager role="img" {...label("hero.scene")} />
     <Title as="h1" name="hero.title" />
     <div class="write say" id="say">
       <Text name="composer" id="typed" /><button type="button" id="send" {...label("hero.send")}
@@ -60,6 +74,6 @@ const downloadLabels = [
       inert
       set:html={firstMarkup.phones()}
     />
-    <canvas id="c-phones" aria-hidden="true"></canvas>
+    <Scene id="c-phones" aria-hidden="true" />
   </div>
 </section>

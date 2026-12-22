@@ -1,0 +1,56 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import sizes from "../assets/scenes/sizes.json";
+
+interface Props extends HTMLAttributes<"canvas"> {
+  id: string;
+  eager?: boolean;
+}
+
+const urls = import.meta.glob<string>("../assets/scenes/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const { id, class: room, eager = false, ...canvas } = Astro.props;
+const url = (kind: string) => urls[`../assets/scenes/${id}.${kind}.webp`];
+const size = sizes[id as keyof typeof sizes];
+const [phone, desktop] = [size?.phone ?? [0, 0], size?.desktop ?? [0, 0]];
+---
+
+<div class:list={["scene", id, room]}>
+  {
+    url("desktop") && (
+      <picture class="still">
+        <source
+          media="(max-width: 699px) and (prefers-reduced-motion: reduce)"
+          srcset={url("phone.calm")}
+          width={phone[0]}
+          height={phone[1]}
+        />
+        <source
+          media="(prefers-reduced-motion: reduce)"
+          srcset={url("desktop.calm")}
+          width={desktop[0]}
+          height={desktop[1]}
+        />
+        <source
+          media="(max-width: 699px)"
+          srcset={url("phone")}
+          width={phone[0]}
+          height={phone[1]}
+        />
+        <img
+          src={url("desktop")}
+          width={desktop[0]}
+          height={desktop[1]}
+          alt=""
+          decoding="async"
+          loading={eager ? "eager" : "lazy"}
+          fetchpriority={eager ? "high" : "auto"}
+        />
+      </picture>
+    )
+  }
+  <canvas id={id} {...canvas}></canvas>
+</div>
