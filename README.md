@@ -28,7 +28,7 @@ The site runs at `http://localhost:4321`. `npm test` runs the source and unit su
 
 - `src/scene/` holds the scenes. They run on one WebGL renderer of `three`.
 - `src/scene/things/` holds the shapes of the six objects and the fall in the hero, as small binary files.
-- The page starts the scenes after the words. It stays complete without WebGL and without JavaScript.
+- The page starts the scenes after the words. Each scene has a still picture in the HTML, from `src/assets/scenes/`. `node tools/render-stills.mjs` draws the pictures from the scene code. The page stays complete without WebGL and without JavaScript.
 - The approved design of the page is `orbit-ui-mobile/design/canvas/Orbit Landing.dc.html`.
 
 ## Deployment

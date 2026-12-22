@@ -1,4 +1,5 @@
 ---
+import Scene from "./Scene.astro";
 import StoreBadge from "./StoreBadge.astro";
 import Text from "./Text.astro";
 import Title from "./Title.astro";
@@ -7,7 +8,7 @@ import { appUrl, googlePlayUrl } from "../config/links";
 ---
 
 <section id="final" class="shot light final" aria-labelledby="final-title">
-  <canvas id="c-final" aria-hidden="true"></canvas>
+  <Scene id="c-final" aria-hidden="true" />
   <Title name="final.title" id="final-title" class="huge" />
   <Text as="p" name="final.body" class="lead" />
   <div class="actions">

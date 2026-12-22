@@ -153,14 +153,14 @@
 .stage {
   position: relative;
 }
-.stage > canvas,
-.fan > canvas {
+.stage > .scene,
+.fan > .scene {
   position: absolute;
   inset: 0;
   height: 100%;
   pointer-events: none;
 }
-.fan > canvas {
+.fan > .scene {
   z-index: 2;
 }
 .over {
@@ -315,9 +315,11 @@
   --pw: min(236px, 54vw, max(34svh, 184px));
   --rest: calc(var(--pw) * 1.2);
 }
-#c-hero {
+.c-hero {
   height: clamp(168px, 30svh, 290px);
   cursor: pointer;
+}
+.c-hero > canvas {
   touch-action: pan-y;
 }
 /* The first screen: Orbit, the title, the field and the buttons stand in the middle, with air between them. */
@@ -514,7 +516,7 @@
   transform: none;
   margin: auto;
 }
-.trust canvas {
+.trust .scene {
   height: clamp(116px, 11vw, 150px);
 }
 .trust h3 {
@@ -532,7 +534,7 @@
     grid-template-columns: 1fr;
     gap: 52px;
   }
-  .trust canvas {
+  .trust .scene {
     height: 120px;
   }
 }
@@ -541,7 +543,7 @@
   text-align: center;
   padding-top: clamp(56px, 6vw, 96px);
 }
-#c-title {
+.c-title {
   height: clamp(130px, min(17vw, 26svh), 240px);
   margin: 0 calc(-1 * var(--gut)) 28px;
   width: calc(100% + 2 * var(--gut));
@@ -556,13 +558,13 @@
     grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
   }
 }
-.f-week .stage > canvas,
-.f-calendar .stage > canvas,
-.f-metrics .stage > canvas,
-.f-breakdown .stage > canvas,
-.f-goal .stage > canvas,
-.f-awards .stage > canvas,
-.ride > canvas {
+.f-week .stage > .scene,
+.f-calendar .stage > .scene,
+.f-metrics .stage > .scene,
+.f-breakdown .stage > .scene,
+.f-goal .stage > .scene,
+.f-awards .stage > .scene,
+.ride > .scene {
   left: calc(50% - 50vw);
   right: auto;
   width: 100vw;
@@ -621,8 +623,8 @@
 #house {
   height: clamp(200px, min(23vw, 38svh), 320px);
 }
-.f-breakdown .stage > canvas,
-.f-awards .stage > canvas {
+.f-breakdown .stage > .scene,
+.f-awards .stage > .scene {
   top: -90px;
   height: calc(100% + 90px);
 }
@@ -632,7 +634,7 @@
 .f-streak .card {
   font-size: clamp(13px, 1vw, 14px);
 }
-#c-streak {
+.c-streak {
   height: clamp(200px, min(23vw, 36svh), 320px);
   margin: clamp(16px, 2.4vw, 40px) calc(-1 * var(--gut)) 0;
   width: calc(100% + 2 * var(--gut));
@@ -696,7 +698,7 @@
   padding-top: clamp(136px, min(14.6vw, 20svh), 200px);
   margin-top: 20px;
 }
-.ride > canvas {
+.ride > .scene {
   pointer-events: auto;
   cursor: pointer;
 }
@@ -832,7 +834,7 @@
   align-self: start;
 }
 /* iphone */
-#c-ios {
+.c-ios {
   height: clamp(250px, min(28vw, 45svh), 380px);
 }
 form {
@@ -894,7 +896,7 @@ input:focus-visible {
 .faq .col {
   text-align: center;
 }
-#c-faq {
+.c-faq {
   height: clamp(150px, 15vw, 200px);
   margin-bottom: 28px;
 }
@@ -946,11 +948,13 @@ details p {
   text-align: center;
   padding-top: clamp(56px, 6vw, 96px);
 }
-#c-final {
+.c-final {
   height: clamp(230px, min(27vw, 40svh), 380px);
   margin-inline: calc(-1 * var(--gut));
   width: calc(100% + 2 * var(--gut));
   cursor: pointer;
+}
+.c-final > canvas {
   touch-action: pan-y;
 }
 .final .lead {
@@ -1074,7 +1078,7 @@ footer {
   min-height: 100svh;
   text-align: center;
 }
-.alone canvas {
+.alone .scene {
   height: clamp(150px, 28svh, 280px);
 }
 .alone .lead {

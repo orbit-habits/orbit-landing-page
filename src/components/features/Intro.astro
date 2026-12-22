@@ -1,10 +1,11 @@
 ---
+import Scene from "../Scene.astro";
 import Said from "../Said.astro";
 import Title from "../Title.astro";
 ---
 
 <section id="features" class="shot dark title-shot" aria-labelledby="features-title">
-  <canvas id="c-title" aria-hidden="true"></canvas>
+  <Scene id="c-title" aria-hidden="true" />
   <div class="in">
     <Said name="orbit.features" />
     <Title name="features.title" id="features-title" class="huge" />

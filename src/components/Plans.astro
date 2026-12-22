@@ -1,4 +1,5 @@
 ---
+import Scene from "./Scene.astro";
 import Said from "./Said.astro";
 import Text from "./Text.astro";
 import Title from "./Title.astro";
@@ -11,7 +12,7 @@ import { label } from "../i18n/attributes";
     <Said name="orbit.pricing" />
     <Title name="pricing.title" id="pricing-title" />
     <div class="stage ride">
-      <canvas id="c-plans" aria-hidden="true"></canvas>
+      <Scene id="c-plans" aria-hidden="true" />
       <div class="switch" role="radiogroup" {...label("nav.pricing")}>
         <i id="thumb"></i>
         <button

@@ -11,6 +11,8 @@ import { DARK, LIGHT } from "./paint.js";
 import { Renderer } from "./renderer.js";
 import { groundShadow } from "./solids.js";
 
+/** The time, in milliseconds, that a live scene takes to come in over its still picture. */
+const FADE = 240;
 const FIELD = 16;
 const HALF_FIELD = Math.tan((FIELD * Math.PI) / 360);
 
@@ -294,6 +296,19 @@ export class Stage {
     const top = renderer.canvas.height - height;
     this.paper.drawImage(renderer.canvas, 0, top, width, height, 0, 0, width, height);
     this.stale = false;
+    if (!this.shown) this.reveal();
+  }
+
+  /**
+   * The first live picture comes in over the still picture of the HTML, which shows the same pose. The still picture goes away when
+   * the fade of `.scene.live` ends. A scene that never draws keeps its still picture.
+   */
+  reveal() {
+    this.shown = true;
+    const room = this.canvas.parentElement;
+    const still = room.querySelector(".still");
+    room.classList.add("live");
+    if (still) setTimeout(() => still.remove(), calm ? 0 : FADE);
   }
 
   /** The camera looks straight at the page, and it can turn a little. */

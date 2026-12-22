@@ -1,4 +1,5 @@
 ---
+import Scene from "./Scene.astro";
 import Said from "./Said.astro";
 import Text from "./Text.astro";
 import Title from "./Title.astro";
@@ -10,7 +11,7 @@ const questions = ["what", "approval", "miss", "plans", "platforms"] as const;
 <section id="faq" class="shot dark faq" aria-labelledby="faq-title">
   <div class="in duo">
     <div class="col">
-      <canvas id="c-faq" aria-hidden="true"></canvas>
+      <Scene id="c-faq" aria-hidden="true" />
       <Said name="orbit.faq" />
       <Title name="faq.title" id="faq-title" />
     </div>

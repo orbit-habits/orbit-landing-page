@@ -1,4 +1,5 @@
 ---
+import Scene from "../components/Scene.astro";
 import Text from "../components/Text.astro";
 import Title from "../components/Title.astro";
 import { appStoreUrl } from "../config/app-store";
@@ -7,7 +8,7 @@ import Layout from "../layouts/Layout.astro";
 
 <Layout titleKey="meta.notFound">
   <section class="shot dark alone">
-    <canvas id="c-lost" aria-hidden="true"></canvas>
+    <Scene id="c-lost" aria-hidden="true" />
     <p class="line-said">404</p>
     <Title as="h1" name="notFound.title" class="huge" />
     <Text as="p" name={appStoreUrl ? "notFound.bodyStore" : "notFound.body"} class="lead" />

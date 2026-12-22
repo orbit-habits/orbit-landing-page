@@ -1,9 +1,10 @@
 ---
+import Scene from "../Scene.astro";
 import Card from "../Card.astro";
 import Title from "../Title.astro";
 ---
 
 <section class="shot light f-streak">
   <div class="in duo"><Title name="example.streak" /><Card name="progress" /></div>
-  <canvas id="c-streak" aria-hidden="true"></canvas>
+  <Scene id="c-streak" aria-hidden="true" />
 </section>

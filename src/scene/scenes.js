@@ -77,8 +77,13 @@ async function work(Stage) {
 }
 
 async function begin() {
+  // The files of the first scene come as soon as the words are painted. The page waits to be quiet only before it runs them.
+  await painted();
+  const stage = import("./stage.js");
+  if (canvases.some(({ id }) => id === "c-hero"))
+    SCENES["c-hero"]().catch((error) => console.warn("The first scene did not load", error));
   await quiet();
-  const { Stage, stages } = await import("./stage.js");
+  const { Stage, stages } = await stage;
   const ask = (canvas) => {
     near.unobserve(canvas);
     waiting.add(canvas);

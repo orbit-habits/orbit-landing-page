@@ -1,4 +1,5 @@
 ---
+import Scene from "../Scene.astro";
 import Card from "../Card.astro";
 import Title from "../Title.astro";
 ---
@@ -6,6 +7,6 @@ import Title from "../Title.astro";
 <section class="shot light f-week">
   <div class="in mid">
     <Title name="example.week" />
-    <div class="stage"><canvas id="c-week" aria-hidden="true"></canvas><Card name="week" /></div>
+    <div class="stage"><Scene id="c-week" aria-hidden="true" /><Card name="week" /></div>
   </div>
 </section>
