@@ -381,6 +381,15 @@
 }
 .hero .actions {
   margin-top: clamp(16px, 2.6svh, 22px);
+  padding-inline: var(--gut);
+}
+@media (max-width: 480px) {
+  .hero .actions {
+    gap: 10px;
+  }
+  .hero .actions .pill {
+    padding-inline: 18px;
+  }
 }
 #hero-download > span {
   display: inline-flex;
