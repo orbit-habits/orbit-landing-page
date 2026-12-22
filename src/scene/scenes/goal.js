@@ -42,7 +42,7 @@ function pennant() {
 export const goal = {
   habits: ["shoe", "glass", "clock"],
   still: () => (calm ? 0.4 : 6.3),
-  unit: (w) => clamp(w / 21, 32, 68),
+  unit: (w) => clamp(w / 28, 25, 50),
   act(stage) {
     const orbit = stage.orbit();
     const cars = ["shoe", "glass", "clock"].map((n) => stage.habit(n));

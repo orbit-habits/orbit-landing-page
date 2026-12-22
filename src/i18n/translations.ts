@@ -18,6 +18,7 @@ const en = {
   "header.cta": "Open Orbit",
   "language.name": "EN",
   "language.switch": "EN. Switch to Portuguese",
+  "language.menu": "Switch to Portuguese",
   "motion.pause": "Pause animations",
   "motion.play": "Resume animations",
 
@@ -215,6 +216,7 @@ const ptBR: Record<keyof typeof en, string> = {
   "header.cta": "Abrir Orbit",
   "language.name": "pt-BR",
   "language.switch": "pt-BR. Mudar para inglês",
+  "language.menu": "Mudar para inglês",
   "motion.pause": "Pausar animações",
   "motion.play": "Retomar animações",
 

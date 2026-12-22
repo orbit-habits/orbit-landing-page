@@ -38,7 +38,7 @@ export const final = {
         const tap = hop(s, 8 + i * 0.1, 0.4);
         stage.put(g, {
           at: stage.shy([c[0] + q.at[0], c[1] + q.at[1] + tap * 0.4, q.at[2]], 1.4, 0.7),
-          scale: THING * 1.05 * depthScale(q.depth) * (1 + 0.14 * onBeat(i, t, 7)),
+          scale: THING * 0.76 * depthScale(q.depth) * (1 + 0.14 * onBeat(i, t, 7)),
           yaw: q.yaw,
           roll: q.roll,
         });
@@ -49,7 +49,7 @@ export const final = {
         ease.inOut(span(s, 4.2, 4.35)) * (1 - ease.inOut(span(s, 7.3, 7.45))) * (p < 1.4 ? 0 : 1);
       stage.move(orbit, {
         at: [c[0], c[1] + 0.06 * Math.sin(t * 1.7) + j * 0.4, 0],
-        size: mix(3.6, 1.68, near),
+        size: mix(3.6, 1.36, near),
         glance: follow(t, 7),
         curious: 0.85,
         happy: 1 - open,

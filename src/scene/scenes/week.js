@@ -8,7 +8,7 @@ const LOOKS = [0.7, 1.2, 1.7, 2.2, 4.3, 4.8, 5.3];
 export const week = {
   habits: NAMES,
   still: 7,
-  unit: (w) => clamp(w / 21.5, 32, 71),
+  unit: (w) => clamp(w / 29, 25, 52),
   act(stage) {
     const orbit = stage.orbit();
     const things = ["shoe", "clock", "bottle", null, "book", "glass", "plant"].map(

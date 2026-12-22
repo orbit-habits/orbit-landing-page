@@ -5,10 +5,10 @@ canvas.lost {
   display: none;
 }
 :root:is(:not(.scenes), :has(#c-hero.lost)) .hero h1 {
-  margin-top: clamp(92px, 13svh, 128px);
+  margin-top: 0;
 }
 :root:is(:not(.scenes), :has(#c-title.lost)) .title-shot {
-  padding-top: clamp(60px, min(6.6vw, 9svh), 104px);
+  padding-top: clamp(84px, min(10vw, 15svh), 156px);
 }
 :root:is(:not(.scenes), :has(#c-phones.lost)) .fan {
   padding-top: 56px;
@@ -20,39 +20,39 @@ canvas.lost {
   padding-top: 28px;
 }
 :root:is(:not(.scenes), :has(#c-calendar.lost)) .halo {
-  padding-block: 30px;
+  padding-block: 44px;
 }
 :root:is(:not(.scenes), :has(#c-metrics.lost)) .f-metrics .stage {
-  padding-top: 32px;
+  padding-top: 44px;
 }
 :root:is(:not(.scenes), :has(#c-breakdown.lost)) .f-breakdown .stage,
 :root:is(:not(.scenes), :has(#c-awards.lost)) .f-awards .stage {
   grid-template-columns: minmax(0, 720px);
   justify-content: center;
-  margin-top: 32px;
+  margin-top: 44px;
 }
 :root:is(:not(.scenes), :has(#c-breakdown.lost)) #house,
 :root:is(:not(.scenes), :has(#c-awards.lost)) #gift {
   display: none;
 }
 :root:is(:not(.scenes), :has(#c-streak.lost)) .f-streak {
-  padding-bottom: clamp(60px, min(6.6vw, 9svh), 104px);
+  padding-bottom: clamp(84px, min(10vw, 15svh), 156px);
 }
 :root:is(:not(.scenes), :has(#c-goal.lost)) .f-goal .stage {
-  padding-top: 32px;
+  padding-top: 44px;
 }
 :root:is(:not(.scenes), :has(#c-goal.lost)) .f-goal .track {
   margin-top: 28px;
 }
 :root:is(:not(.scenes), :has(#c-plans.lost)) .ride {
-  padding-top: 32px;
+  padding-top: 44px;
 }
 :root:is(:not(.scenes), :has(#c-ios.lost)) .ios .duo {
   grid-template-columns: minmax(0, 720px);
   justify-content: center;
 }
 :root:is(:not(.scenes), :has(#c-final.lost)) .final {
-  padding-top: clamp(60px, min(6.6vw, 9svh), 104px);
+  padding-top: clamp(84px, min(10vw, 15svh), 156px);
 }
 /* The scene moves the thumb of the switch. Without it, the chosen plan has its own ground. */
 :root:is(:not(.scenes), :has(#c-plans.lost)) #thumb {

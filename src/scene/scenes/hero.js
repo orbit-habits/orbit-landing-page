@@ -22,13 +22,15 @@ import { follow } from "../follow.js";
 /** The moment of the fall, and the place of the ground under the middle of the path. Both belong to the baked fall. */
 const DROP = 5;
 const FLOOR = -3.1;
+/** Each habit is smaller than in the baked fall, so it has air round it. */
+const SMALL = 0.7;
 
 const SEND = 11;
 const HOME = [0, 0.42, 0.84, 1.1, 1.36, 1.62].map((d) => SEND + 0.75 + d);
 export const hero = {
   habits: NAMES,
   still: 1.2,
-  unit: (w, h) => Math.min((h - 44) / 5.95, w / 7.7), // The menu stands on the first 44 pixels.
+  unit: (w, h) => Math.min(h / 5.95, w / 7.7),
   async act(stage) {
     const falls = await loadFall();
     const orbit = stage.orbit();
@@ -81,7 +83,7 @@ export const hero = {
             c[1] + p.at[1] + wake * Math.sin(t * 11 + i * 1.7),
             p.at[2],
           ],
-          scale: THING * depthScale(p.depth) * (1 + 0.14 * onBeat(i, t)),
+          scale: THING * SMALL * depthScale(p.depth) * (1 + 0.14 * onBeat(i, t)),
           yaw: p.yaw,
           roll: p.roll + loose * 0.6 * Math.sin(t * 12 + i),
         };
@@ -96,8 +98,8 @@ export const hero = {
         const [x, y, a] = fell(i, f);
         const down = ease.out(span(f, 0.02, 0.4));
         const rest = {
-          at: [c[0] + x, c[1] + y, from.at[2] * (1 - down)],
-          scale: THING * mix(depthScale(from.depth), 1, down),
+          at: [c[0] + x, c[1] + mix(y, FLOOR + (y - FLOOR) * SMALL, down), from.at[2] * (1 - down)],
+          scale: THING * SMALL * mix(depthScale(from.depth), 1, down),
           yaw: mix(from.yaw, FACING[NAMES[i]], down),
           roll: a,
           pitch: mix(0.1, 0, down),
@@ -192,7 +194,7 @@ export const hero = {
         0.6 * HOME.reduce((sum, h) => sum + land(s, h + 0.04), 0);
       stage.move(orbit, {
         at: [c[0], c[1] + 0.05 * Math.sin(t * 1.7) + 0.4 * jumps, 0],
-        size: 1.5,
+        size: 1.2,
         glance,
         curious: s > DROP - 1.5 && s < HOME[5] ? 0.25 : 0.7,
         happy: Math.max(glad, joy),

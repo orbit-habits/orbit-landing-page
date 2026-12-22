@@ -107,7 +107,7 @@ function trophy() {
 export const awards = {
   habits: NAMES,
   still: 5.4,
-  unit: (w) => clamp(w / 25.5, 31, 56),
+  unit: (w) => clamp(w / 32, 25, 44),
   density: 1.75,
   act(stage) {
     const orbit = stage.orbit();
