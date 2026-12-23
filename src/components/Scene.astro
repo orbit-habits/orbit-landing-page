@@ -12,8 +12,16 @@ const urls = import.meta.glob<string>("../assets/scenes/*.webp", {
   query: "?url",
   import: "default",
 });
+const insideThePage = import.meta.glob<string>("../assets/scenes/c-hero.{phone,desktop}.webp", {
+  eager: true,
+  query: "?inline",
+  import: "default",
+});
 const { id, class: room, eager = false, ...canvas } = Astro.props;
-const url = (kind: string) => urls[`../assets/scenes/${id}.${kind}.webp`];
+const url = (kind: string) => {
+  const path = `../assets/scenes/${id}.${kind}.webp`;
+  return (eager && insideThePage[path]) || urls[path];
+};
 const size = sizes[id as keyof typeof sizes];
 const [phone, desktop] = [size?.phone ?? [0, 0], size?.desktop ?? [0, 0]];
 ---
@@ -45,7 +53,7 @@ const [phone, desktop] = [size?.phone ?? [0, 0], size?.desktop ?? [0, 0]];
           width={desktop[0]}
           height={desktop[1]}
           alt=""
-          decoding="async"
+          decoding={eager ? "sync" : "async"}
           loading={eager ? "eager" : "lazy"}
           fetchpriority={eager ? "high" : "auto"}
         />
