@@ -166,6 +166,11 @@ export const write = (element, text) => {
 };
 
 // ---------------------------------------------------------------- the stage
+/**
+ * On some phones, Firefox for Android copies the picture of another scene, or no picture, when the canvas lives in the graphics
+ * memory. A canvas in the main memory gets the right one. https://bugzilla.mozilla.org/show_bug.cgi?id=2103000
+ */
+const PAPER = { willReadFrequently: /Android.*Firefox\//.test(navigator.userAgent) };
 const onView = new IntersectionObserver(
   (entries) => {
     for (const { target, isIntersecting } of entries) {
@@ -210,7 +215,7 @@ export class Stage {
     this.world = canvas.closest(".light") ? LIGHT : DARK;
     this.unitFor = unit;
     this.leader = follows ?? canvas.id;
-    this.paper = canvas.getContext("2d");
+    this.paper = canvas.getContext("2d", PAPER);
     this.scene = new Object3D();
     this.lens = { fov: FIELD, from: [0, 0, 1], to: [0, 0, 0] };
     this.front = [];
