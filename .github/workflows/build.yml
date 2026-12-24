@@ -81,11 +81,17 @@ jobs:
           PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
           PUBLIC_IOS_APP_STORE_URL: https://apps.apple.com/us/app/orbit/id1234567890
 
-  # Lighthouse measures time, so the checks run on another machine.
+  # Lighthouse measures time, so the checks run on another machine. One machine measures the home page, and the other one measures each other page.
   site:
-    name: Site
+    name: Site ${{ matrix.pages }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pages: home, select: '.ci.collect.url = ["http://localhost/index.html"]' }
+          - { pages: others, select: '.ci.collect.autodiscoverUrlBlocklist += ["/index.html"]' }
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -128,12 +134,18 @@ jobs:
             ./dist
           fail: true
 
+      - name: Select the pages of this machine
+        env:
+          SELECT: ${{ matrix.select }}
+        run: jq "$SELECT" lighthouserc.json > lighthouserc.machine.json
+
       - name: Lighthouse
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: treosh/lighthouse-ci-action@f7e634c1119b73c70851271c2182a2be93d762a1 # v13.8.0
         with:
-          configPath: ./lighthouserc.json
+          configPath: ./lighthouserc.machine.json
           uploadArtifacts: true
+          artifactName: lighthouse-results-${{ matrix.pages }}
 
   # `Build` is the required check of main, so it passes only when both jobs pass.
   build:
