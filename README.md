@@ -22,7 +22,7 @@ The site runs at `http://localhost:4321`. `npm test` runs the source and unit su
 
 - The SVG files in `public/brand/` are byte copies of `orbit-ui-mobile/design/brand/`. Copy them again when that folder changes.
 - `npm run brand:generate` writes the favicons, the ICO, the Apple icon and `logo.png` from these files only.
-- `src/assets/og-image.png` and `public/og-image.png` (2400 by 1260) are byte copies of `thomas-brain/orbit/web/og-image.png`, which `thomas-brain/orbit/brand/src/render-covers.mjs` draws. The generator does not write them.
+- `public/og-image.png` (2400 by 1260) is a byte copy of `thomas-brain/orbit/web/og-image.png`, which `thomas-brain/orbit/brand/src/render-covers.mjs` draws. The generator does not write it. The page adds the version of its content to its address (`?v=`), so a link preview gets a new image at once. It stays out of `/_astro/`, because the edge keeps each answer there for one year, also a 404.
 
 ## The 3D scenes
 
