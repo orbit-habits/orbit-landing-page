@@ -115,6 +115,11 @@ jobs:
         id: install
         run: npm ci
 
+      - name: Select the pages of this machine
+        env:
+          SELECT: ${{ matrix.select }}
+        run: jq "$SELECT" lighthouserc.json > lighthouserc.machine.json
+
       - name: Build
         id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -133,11 +138,6 @@ jobs:
             --root-dir "${{ github.workspace }}/dist"
             ./dist
           fail: true
-
-      - name: Select the pages of this machine
-        env:
-          SELECT: ${{ matrix.select }}
-        run: jq "$SELECT" lighthouserc.json > lighthouserc.machine.json
 
       - name: Lighthouse
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
