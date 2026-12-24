@@ -40,10 +40,22 @@ test("the Build step runs when the install passes", () => {
   assert.equal(build[1], "${{ !cancelled() && steps.install.outcome == 'success' }}");
 });
 
+test("the required check Build passes only when every other job passes", () => {
+  const text = workflow.slice(workflow.indexOf("\njobs:\n"));
+  const jobs = [...text.matchAll(/^ {2}([\w-]+):$/gm)].map((match) => match[1]);
+  const others = jobs.filter((job) => job !== "build");
+  assert.ok(others.length > 0);
+  const gate = workflow.slice(workflow.indexOf("\n  build:\n"));
+  assert.match(gate, /name: Build\n\s+if: always\(\)\n/);
+  assert.deepEqual(gate.match(/needs: \[(.+)\]/)[1].split(", "), others);
+  const results = others.map((job) => `\${{ needs.${job}.result }}`).join(" ");
+  assert.ok(gate.includes(`test "${results}" = "${others.map(() => "success").join(" ")}"`));
+});
+
 test("the workflow builds once with the App Store listing set", () => {
   const step = stepBlock(workflow, "Build with the App Store listing");
   assert.ok(step, "the App Store build step exists");
-  assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\}/);
+  assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/);
   assert.match(step, /run: npm run build\n/);
   assert.match(
     step,
