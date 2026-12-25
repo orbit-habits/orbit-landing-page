@@ -1,4 +1,5 @@
 import { appStoreUrl } from "../config/app-store";
+import { formatPrice } from "../config/pricing";
 
 const platforms = appStoreUrl
   ? "Orbit runs on iPhone, iPad, Android, the web, Mac and Windows. Install it from the App Store or Google Play, open the web app to sign up, or download the Mac or Windows app from the landing page."
@@ -26,7 +27,7 @@ ${platforms}
 
 Free includes habits, subhabits, goals, streaks, Orbit Wrapped, and 5 AI messages a day. Pro offers 100 AI messages a week, Google Calendar sync, periodic retrospectives, and proactive check ins.
 
-Pro costs US$9.99 per month or US$69.99 per year. A Pro trial starts without a card. Cancel your subscription anytime.
+Pro costs US${formatPrice("en", "monthly")} per month or US${formatPrice("en", "yearly")} per year. A Pro trial starts without a card. Cancel your subscription anytime.
 
 ## Links
 
