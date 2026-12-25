@@ -1,5 +1,4 @@
 // The hero: the routine turns, falls, and one sentence brings it back.
-import { talk } from "../../scripts/page-signals";
 import { say } from "../../scripts/text";
 import { loadFall } from "../habits.js";
 import {
@@ -52,7 +51,7 @@ export const hero = {
       if (s > DROP + 2.6 && s < SEND - 0.2) stage.start -= (SEND - 0.2 - s) * 1000;
       else poked = stage.t;
     };
-    talk.addEventListener("language", () => {
+    addEventListener("orbit:language-changed", () => {
       typed.last = "";
     });
     return (t) => {

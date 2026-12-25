@@ -15,7 +15,3 @@ document.getElementById("questions")?.addEventListener(
   },
   true,
 );
-
-window.addEventListener("orbit:language-changed", () =>
-  talk.dispatchEvent(new CustomEvent("language")),
-);

@@ -9,14 +9,7 @@ const MAC = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
  * One headless Chrome and one page, driven over the DevTools protocol with no library. Close it with `close()`.
  * The browser is `CHROME` when that variable is set.
  */
-export async function openChrome({
-  width,
-  height,
-  scale = 1,
-  mobile = false,
-  language = "en-US",
-  args = [],
-}) {
+export async function openChrome({ width, height, scale = 1, mobile = false }) {
   const profile = mkdtempSync(join(tmpdir(), "orbit-chrome-"));
   const child = spawn(
     process.env.CHROME || MAC,
@@ -30,7 +23,6 @@ export async function openChrome({
       "--hide-scrollbars",
       "--mute-audio",
       "--lang=en-US",
-      ...args,
       "about:blank",
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
@@ -52,7 +44,6 @@ export async function openChrome({
   });
   let id = 0;
   const waiting = new Map();
-  const listeners = new Map();
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.id) {
@@ -60,7 +51,7 @@ export async function openChrome({
       waiting.delete(message.id);
       if (message.error) fail(new Error(`${message.error.message}`));
       else done(message.result);
-    } else for (const handler of listeners.get(message.method) ?? []) handler(message.params);
+    }
   };
   const send = (method, params = {}) =>
     new Promise((done, fail) => {
@@ -68,9 +59,6 @@ export async function openChrome({
       waiting.set(id, [done, fail]);
       socket.send(JSON.stringify({ id, method, params }));
     });
-  const on = (method, handler) => {
-    listeners.set(method, [...(listeners.get(method) ?? []), handler]);
-  };
   await send("Page.enable");
   await send("Network.enable");
   await send("Emulation.setDeviceMetricsOverride", {
@@ -83,7 +71,7 @@ export async function openChrome({
   const { userAgent } = await send("Browser.getVersion");
   await send("Emulation.setUserAgentOverride", {
     userAgent: userAgent.replace("HeadlessChrome", "Chrome"),
-    acceptLanguage: language,
+    acceptLanguage: "en-US",
   });
   const evaluate = async (expression) => {
     const { result, exceptionDetails } = await send("Runtime.evaluate", {
@@ -99,5 +87,5 @@ export async function openChrome({
     child.kill();
     await new Promise((done) => (child.exitCode === null ? child.once("exit", done) : done()));
   };
-  return { send, on, evaluate, close };
+  return { send, evaluate, close };
 }

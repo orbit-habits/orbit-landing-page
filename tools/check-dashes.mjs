@@ -6,12 +6,10 @@ import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-function dashFindings(text, { allowNumericRanges = true } = {}) {
+function dashFindings(text) {
   const allowedEnDash = new Set();
-  if (allowNumericRanges) {
-    for (const match of text.matchAll(/\d\s?\u2013\s?\d/g)) {
-      allowedEnDash.add(match.index + match[0].indexOf("\u2013"));
-    }
+  for (const match of text.matchAll(/\d\s?\u2013\s?\d/g)) {
+    allowedEnDash.add(match.index + match[0].indexOf("\u2013"));
   }
   const findings = [];
   for (const match of text.matchAll(/[\u2014\u2013]/g)) {
@@ -44,10 +42,10 @@ const checkFiles = (files) => {
   return perFile;
 };
 
-const printFindings = (perFile, limitPerFile = 3) => {
+const printFindings = (perFile) => {
   for (const [file, findings] of perFile) {
     console.error(`${file}: ${findings.length}`);
-    for (const finding of findings.slice(0, limitPerFile)) {
+    for (const finding of findings.slice(0, 3)) {
       console.error(`  L${finding.line} ${finding.kind}: …${finding.snippet}…`);
     }
   }
