@@ -37,6 +37,15 @@ const ogImageVersion = createHash("sha256")
 const ogImageUrl = new URL(`/og-image.png?v=${ogImageVersion}`, Astro.site).href;
 const renderBuildCommit = process.env.RENDER_GIT_COMMIT;
 
+const app = (type: string, operatingSystem: string, link = {}) => ({
+  "@type": type,
+  name: "Orbit",
+  applicationCategory: "LifestyleApplication",
+  operatingSystem,
+  offers: offersFor("en"),
+  ...link,
+  description,
+});
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
@@ -51,48 +60,17 @@ const structuredData = {
       name: "Orbit",
       url: siteUrl,
     },
-    {
-      "@type": "SoftwareApplication",
-      name: "Orbit",
-      applicationCategory: "LifestyleApplication",
-      operatingSystem: "Web",
-      offers: offersFor("en"),
-      description,
-    },
-    {
-      "@type": "MobileApplication",
-      name: "Orbit",
-      applicationCategory: "LifestyleApplication",
-      operatingSystem: "Android",
-      offers: offersFor("en"),
-      installUrl: googlePlayUrl,
-      description,
-    },
-    ...(appStoreUrl
-      ? [
-          {
-            "@type": "MobileApplication",
-            name: "Orbit",
-            applicationCategory: "LifestyleApplication",
-            operatingSystem: "iOS",
-            offers: offersFor("en"),
-            installUrl: appStoreUrl,
-            description,
-          },
-        ]
-      : []),
+    app("SoftwareApplication", "Web"),
+    app("MobileApplication", "Android", { installUrl: googlePlayUrl }),
+    ...(appStoreUrl ? [app("MobileApplication", "iOS", { installUrl: appStoreUrl })] : []),
     ...[
       { system: "mac", operatingSystem: "macOS" },
       { system: "windows", operatingSystem: "Windows" },
-    ].map(({ system, operatingSystem }) => ({
-      "@type": "SoftwareApplication",
-      name: "Orbit",
-      applicationCategory: "LifestyleApplication",
-      operatingSystem,
-      offers: offersFor("en"),
-      downloadUrl: desktopDownloads.find((download) => download.system === system)?.url,
-      description,
-    })),
+    ].map(({ system, operatingSystem }) =>
+      app("SoftwareApplication", operatingSystem, {
+        downloadUrl: desktopDownloads.find((download) => download.system === system)?.url,
+      }),
+    ),
   ],
 };
 ---

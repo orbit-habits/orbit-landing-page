@@ -1,6 +1,6 @@
 // The plans: Orbit rides the switch.
 import { plan, talk } from "../../scripts/page-signals";
-import { blinks, ease, hop, idle, mix, ring, span, spring } from "../motion.js";
+import { blinks, ease, hop, idle, mix, ring, span, spring, thud } from "../motion.js";
 import { depthScale, NAMES, pathAt } from "../orbit-path.js";
 import { calm, css, find, still } from "../stage.js";
 
@@ -42,7 +42,7 @@ export const plans = {
       const thumb = find("#thumb");
       css(thumb, "--slide", `${(stage.slide * 100).toFixed(2)}%`);
       const since = d - go - fly;
-      const flat = since > 0 ? Math.exp(-7 * since) * Math.cos(20 * since) : 0;
+      const flat = thud(since, 7);
       css(thumb, "--sy", (1 - 0.14 * flat).toFixed(3));
       css(thumb, "--sx", (1 + 0.05 * flat).toFixed(3));
       const sw = find(".switch").getBoundingClientRect();
@@ -82,9 +82,7 @@ export const plans = {
           0.2 * crouch -
           0.24 * flat +
           0.06 * Math.sin(Math.PI * k) -
-          (p > 0.4 && p < 1.4
-            ? 0.2 * Math.exp(-7 * (p - 0.48)) * Math.cos(19 * (p - 0.48)) * (p > 0.48 ? 1 : 0)
-            : 0),
+          (p < 1.4 ? 0.2 * thud(p - 0.48, 7, 19) : 0),
         wide: to === 1 && since > 0 ? 1 + 0.14 * (1 - span(since, 1.2, 1.5)) : 1,
         tilt: -0.2 * Math.sin(Math.PI * k) * Math.sign(to - from || 1) + 0.14 * ring(since, 2.6, 4),
         turn: to === 0 && when > 0 ? ease.inOut(span(d, go, go + 0.8)) : 0,

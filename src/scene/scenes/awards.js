@@ -7,7 +7,7 @@ import {
   TorusGeometry,
   Vector2,
 } from "three";
-import { blinks, clamp, ease, mix, mix3, ring, span, tour } from "../motion.js";
+import { blinks, clamp, ease, mix, mix3, ring, span, thud, tour } from "../motion.js";
 import { depthScale, NAMES, pathAt } from "../orbit-path.js";
 import { INKS } from "../paint.js";
 import { at as place, confetti, group, plate, solid } from "../solids.js";
@@ -134,11 +134,7 @@ export const awards = {
       const lidTop = base[1] + (box.tall + 0.42) * size;
       const OPEN = 3.1;
       const CLOSE = 9.7;
-      const push = [1.3, 2.1, OPEN].reduce(
-        (sum, b) =>
-          sum + Math.exp(-6 * Math.max(0, s - b)) * Math.cos(20 * (s - b)) * (s >= b ? 1 : 0),
-        0,
-      );
+      const push = [1.3, 2.1, OPEN].reduce((sum, b) => sum + thud(s - b), 0);
       const nerve = s > 1.4 && s < OPEN - 0.2 ? 0.035 * Math.sin(t * 42) : 0;
       stage.put(box, {
         at: [base[0], base[1], 0],
@@ -237,9 +233,7 @@ export const awards = {
         css(
           find(`.f-awards [data-award="${n}"]`),
           "--pop",
-          since > 0 && since < 1.4
-            ? (1 + 0.12 * Math.exp(-5 * since) * Math.cos(16 * since)).toFixed(3)
-            : "1",
+          since < 1.4 ? (1 + 0.12 * thud(since, 5, 16)).toFixed(3) : "1",
         );
       }
       bits.position.set(base[0], base[1] + size * 1.5, 0.8);

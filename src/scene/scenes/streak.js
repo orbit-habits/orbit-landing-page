@@ -1,6 +1,6 @@
 // The freeze: Orbit holds the chain of days with its own ring.
 import { CapsuleGeometry, Quaternion, TetrahedronGeometry, Vector3 } from "three";
-import { blinks, ease, ring, span, spring, tour } from "../motion.js";
+import { blinks, ease, ring, span, spring, thud, tour } from "../motion.js";
 import { INKS, paint } from "../paint.js";
 import { group, hoop, plate, solid } from "../solids.js";
 import { calm, css, find, write } from "../stage.js";
@@ -175,7 +175,7 @@ export const streak = {
         find(".f-streak .flake"),
         "transform",
         pop > 0 && pop < 1.4
-          ? `scale(${(1 + 0.5 * Math.exp(-4 * pop) * Math.cos(12 * pop)).toFixed(3)}) rotate(${(ease.out(Math.min(1, pop)) * 120).toFixed(1)}deg)`
+          ? `scale(${(1 + 0.5 * thud(pop, 4, 12)).toFixed(3)}) rotate(${(ease.out(Math.min(1, pop)) * 120).toFixed(1)}deg)`
           : "none",
       );
     };

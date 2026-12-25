@@ -1,5 +1,5 @@
 // The month: the habits go round the calendar, behind it and in front of it.
-import { clamp, ease, hop, idle, land, mix, span } from "../motion.js";
+import { clamp, ease, hop, idle, land, mix, span, thud } from "../motion.js";
 import { NAMES, onBeat, pathAt } from "../orbit-path.js";
 import { calm, css, find } from "../stage.js";
 
@@ -54,11 +54,7 @@ const act = (front) => (stage) => {
       css(
         d.querySelector("i"),
         "--pop",
-        (
-          1 +
-          (since > 0 && since < 1 ? 0.4 * Math.exp(-6 * since) * Math.cos(16 * since) : 0) +
-          wave
-        ).toFixed(3),
+        (1 + (since < 1 ? 0.4 * thud(since, 6, 16) : 0) + wave).toFixed(3),
       );
     });
     document

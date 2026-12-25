@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { dirname, resolve } from "node:path";
-import vm from "node:vm";
 import { parse } from "@astrojs/compiler";
-import ts from "typescript";
-import { openPage } from "./lib/mini-dom.mjs";
+import { moduleLoader, openPage } from "./lib/mini-dom.mjs";
 
 class FakeEventTarget {
   listeners = new Map();
@@ -137,18 +135,17 @@ function createHarness(initialChoice = null, values = new Map(), analyticsKey = 
     setItem: (key, value) => values.set(key, value),
   };
 
-  const context = vm.createContext({
+  const context = {
     CustomEvent: FakeCustomEvent,
     Element: FakeElement,
     console,
     document,
-    exports: {},
     localStorage,
     location: { origin: "https://useorbit.org" },
     performance: { now: () => now },
     requestAnimationFrame: (callback) => callback(),
     window,
-  });
+  };
 
   function completePostHogLoad() {
     const initialization = window.posthog?._i?.[0];
@@ -261,14 +258,10 @@ async function executeProductionScripts(harness) {
     (match) => match[1],
   );
   assert.deepEqual(imports, ["analytics", "consent"]);
-  harness.context.environment = { PUBLIC_POSTHOG_KEY: harness.analyticsKey };
-  for (const name of imports) {
-    const source = await readFile(`src/scripts/${name}.ts`, "utf8");
-    const script = ts.transpileModule(source.replaceAll("import.meta.env", "environment"), {
-      compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 },
-    }).outputText;
-    vm.runInContext(script, harness.context);
-  }
+  const load = moduleLoader(harness.context, {
+    environment: { PUBLIC_POSTHOG_KEY: harness.analyticsKey },
+  });
+  for (const name of imports) load(`src/scripts/${name}.ts`);
 }
 
 async function pricingControls() {

@@ -1,4 +1,5 @@
 import type { PostHog } from "@posthog/types";
+import { scheduleAfterPageSettles } from "./page-settles";
 
 type ConsentChoice = "accepted" | "declined";
 
@@ -51,22 +52,6 @@ function hideBanner() {
   banner.hidden = true;
   if (reopened) preferencesButton?.focus({ preventScroll: true });
   reopened = false;
-}
-
-function scheduleAfterPageSettles(callback: () => void) {
-  const schedule = () => {
-    if ("requestIdleCallback" in window) {
-      window.requestIdleCallback(callback, { timeout: 2000 });
-    } else {
-      setTimeout(callback, 0);
-    }
-  };
-
-  if (document.readyState === "complete") {
-    schedule();
-  } else {
-    window.addEventListener("load", schedule, { once: true });
-  }
 }
 
 function discardPendingEvents() {

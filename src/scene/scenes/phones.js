@@ -1,5 +1,5 @@
 // The phones: Orbit checks the day, looks at the week and lands on the month.
-import { clamp, ease, idle, span, tour } from "../motion.js";
+import { clamp, ease, idle, span, thud, tour } from "../motion.js";
 import { calm, css, find, flag } from "../stage.js";
 
 export const phones = {
@@ -47,14 +47,7 @@ export const phones = {
         seat: true,
         size,
         curious: 0.35,
-        squash:
-          m.squash -
-          (t < 2
-            ? 0.26 *
-              Math.exp(-7 * Math.max(0, t - 0.55)) *
-              Math.cos(19 * Math.max(0, t - 0.55)) *
-              (t > 0.55 ? 1 : 0)
-            : 0),
+        squash: m.squash - (t < 2 ? 0.26 * thud(t - 0.55, 7, 19) : 0),
         happy: done
           ? ease.inOut(span(m.since, 0.1, 0.24)) *
             (1 - ease.inOut(span(s, stops.at(-1).t - 1.1, stops.at(-1).t - 0.95)))
@@ -70,14 +63,7 @@ export const phones = {
           const row = find(`.phones [data-habit="${n}"]`);
           const since = s - stops[k].t;
           flag(row, "done", since >= 0 && s < LENGTH - 0.4);
-          css(
-            row,
-            "--pop",
-            (
-              1 -
-              0.05 * Math.exp(-6 * Math.max(0, since)) * Math.cos(20 * since) * (since >= 0 ? 1 : 0)
-            ).toFixed(3),
-          );
+          css(row, "--pop", (1 - 0.05 * thud(since)).toFixed(3));
         }
       for (let i = 0; i < 7; i += 1) {
         const mine =
@@ -85,18 +71,14 @@ export const phones = {
         css(
           find(`.phones .two [data-bar="${i}"] i`),
           "--rise",
-          mine && m.since >= 0
-            ? (1 - 0.1 * Math.exp(-6 * m.since) * Math.cos(20 * m.since)).toFixed(3)
-            : "1",
+          mine ? (1 - 0.1 * thud(m.since)).toFixed(3) : "1",
         );
       }
       if (wide)
         css(
           find(".phones .three .now i"),
           "--pop",
-          done && m.since > 0
-            ? (1 + 0.3 * Math.exp(-5 * m.since) * Math.cos(16 * m.since)).toFixed(3)
-            : "1",
+          done ? (1 + 0.3 * thud(m.since, 5, 16)).toFixed(3) : "1",
         );
     };
   },
