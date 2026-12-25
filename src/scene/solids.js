@@ -33,7 +33,7 @@ const curve = (points, closed) =>
     points.map((point) => new Vector3(...point)),
     closed,
   );
-export const tube = (points, radius, inks) =>
+const tube = (points, radius, inks) =>
   solid(() => new TubeGeometry(curve(points, false), points.length * 8, radius, 12, false), inks);
 export const hoop = (points, radius, inks) =>
   solid(() => new TubeGeometry(curve(points, true), 90, radius, 14, true), inks);

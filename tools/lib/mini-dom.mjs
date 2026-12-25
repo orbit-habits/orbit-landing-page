@@ -91,7 +91,6 @@ export class MiniElement extends Target {
   #page;
   style = {
     setProperty: (name, value) => (this.style[name] = String(value)),
-    removeProperty: (name) => delete this.style[name],
   };
   constructor(node, page) {
     super();
@@ -398,7 +397,6 @@ export function openPage(
   let clock = 0;
   let timerId = 0;
   const window = Object.assign(new Target(), {
-    innerWidth: 1280,
     innerHeight: 800,
     scrollY: 0,
     location: { hash, search, pathname: "/", origin: "https://useorbit.org" },
