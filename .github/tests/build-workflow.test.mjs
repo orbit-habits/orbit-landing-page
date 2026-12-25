@@ -7,20 +7,25 @@ import { stepBlock, topLevelBlock } from "./lib/workflow-text.mjs";
 const workflow = readFileSync(new URL("../workflows/build.yml", import.meta.url), "utf8");
 const jobs = new Map(
   workflow
-    .slice(workflow.indexOf("\njobs:\n") + "\njobs:\n".length)
+    .split(/^jobs:\n/m)[1]
+    .split(/^(?=[^\s#])/m)[0]
     .split(/^(?= {2}\S)/m)
     .filter((text) => /^ {2}[^\s#]/.test(text))
     .map((text) => [text.match(/^ {2}["']?([\w-]+)/)[1], text]),
 );
 
-test("every step condition names a step that exists in its job", () => {
+test("every step condition names an earlier step of its job", () => {
   let references = 0;
   for (const [job, text] of jobs) {
-    const ids = new Set([...text.matchAll(/^\s+id:\s*(\S+)\s*$/gm)].map((match) => match[1]));
-    for (const [, condition] of text.matchAll(/^\s+if:\s*(.+)$/gm)) {
-      for (const [, id] of condition.matchAll(/steps\.([\w-]+)\./g)) {
+    const ids = new Set();
+    for (const [, key, value] of text.matchAll(/^\s+(?:- )?(id|if):\s*(.+?)\s*$/gm)) {
+      if (key === "id") ids.add(value);
+      for (const [, id] of value.matchAll(/steps\.([\w-]+)\./g)) {
         references += 1;
-        assert.ok(ids.has(id), `${condition} in ${job} reads the missing step "${id}"`);
+        assert.ok(
+          ids.has(id),
+          `${value} in ${job} reads the step "${id}", and no step before it has that id`,
+        );
       }
     }
   }
@@ -76,6 +81,18 @@ test("the two Lighthouse machines together measure each page one time", () => {
     `home, select: '.ci.collect.url = ["http://localhost/index.html"]'`,
     `others, select: '.ci.collect.autodiscoverUrlBlocklist += ["/index.html"]'`,
   ]);
+  assert.equal(
+    stepBlock(workflow, "Select the pages of this machine").trimEnd(),
+    `        env:
+          SELECT: \${{ matrix.select }}
+        run: jq "$SELECT" lighthouserc.json > lighthouserc.machine.json`,
+  );
+  const lighthouse = stepBlock(workflow, "Lighthouse");
+  assert.match(
+    lighthouse,
+    /if: \$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\}\n/,
+  );
+  assert.match(lighthouse, /configPath: \.\/lighthouserc\.machine\.json\n/);
 });
 
 test("the workflow builds once with the App Store listing set", () => {
