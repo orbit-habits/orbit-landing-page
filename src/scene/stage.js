@@ -218,6 +218,7 @@ export class Stage {
     this.mind = 0;
     this.hand = [0, 0];
     this.start = clock();
+    this.t = 0;
     this.stale = true;
   }
 
