@@ -6,15 +6,13 @@ interface Props {
   href: string;
 }
 
-const { store, href } = Astro.props;
-const { name, width, event } = {
+const badges = {
   "google-play": { name: "download.googlePlay", width: 196, event: "android_install_clicked" },
   "app-store": { name: "download.appStore", width: 174, event: "ios_install_clicked" },
-}[store] as {
-  name: "download.googlePlay" | "download.appStore";
-  width: number;
-  event: string;
-};
+} as const;
+
+const { store, href } = Astro.props;
+const { name, width, event } = badges[store];
 ---
 
 <a class="badge" href={href} data-analytics-event={event} data-analytics-surface="final"
