@@ -241,8 +241,7 @@ module.exports = {
     },
   },
   create(context) {
-    const sourceCode = context.sourceCode ?? context.getSourceCode();
-    const filename = context.filename ?? context.getFilename();
+    const { sourceCode, filename } = context;
     const isOnExportedSymbol = createExportCheck(sourceCode, filename);
     let jsDocTagStarts;
 

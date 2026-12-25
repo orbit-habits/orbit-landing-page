@@ -18,18 +18,7 @@ const WIDGET_RETRY_INTERVAL_MS = 8000;
 const WIDGET_MAX_FAILURES = 3;
 
 // https://developers.cloudflare.com/turnstile/troubleshooting/client-side-errors/error-codes/
-const ERROR_RETRYABLE: Record<string, boolean> = {
-  "110100": false,
-  "110110": false,
-  "110200": false,
-  "110600": true,
-  "110620": true,
-  "200100": false,
-  "200500": true,
-  "400020": false,
-  "400021": false,
-  "400070": false,
-};
+const RETRYABLE_ERRORS = new Set(["110600", "110620", "200500"]);
 const RETRYABLE_ERROR_PREFIXES = ["300", "600"];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -201,7 +190,7 @@ function handleWidgetError(code: string) {
   if (import.meta.env.DEV) console.error("[Turnstile] error-callback", code);
   handleChallengeFailure();
   const retryable =
-    ERROR_RETRYABLE[code] === true ||
+    RETRYABLE_ERRORS.has(code) ||
     RETRYABLE_ERROR_PREFIXES.some((prefix) => code.startsWith(prefix));
   if (!retryable || ++widgetFailures >= WIDGET_MAX_FAILURES) stopWidget();
   return true;

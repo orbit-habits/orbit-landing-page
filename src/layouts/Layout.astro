@@ -28,8 +28,8 @@ interface Props {
 const { titleKey = "meta.title", home = false } = Astro.props;
 const description = say("meta.description");
 
-const siteUrl = Astro.site?.origin || "https://useorbit.org";
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).href;
+const siteUrl = new URL(canonicalUrl).origin;
 const ogImageVersion = createHash("sha256")
   .update(readFileSync("public/og-image.png"))
   .digest("hex")
