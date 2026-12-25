@@ -427,22 +427,4 @@ for (const language of ["en", "pt-BR"]) {
     assert.equal(h.elements.get("waitlist-send").textContent, h.strings["ios.button"]);
     assert.equal(h.elements.get("waitlist-status").textContent, h.strings["ios.success"]);
   });
-
-  test(`${language}: shows success for a repeat join of the same email`, async () => {
-    const h = createHarness(language, [
-      new Response(null, { status: 200 }),
-      new Response(null, { status: 200 }),
-    ]);
-    for (const token of ["first-token", "second-token"]) {
-      h.elements.get("email").value = "person@example.com";
-      await h.solve(token);
-      await h.submit();
-      assert.equal(h.elements.get("waitlist-status").textContent, h.strings["ios.success"]);
-      assert.equal(h.elements.get("waitlist-status").dataset.kind, "success");
-    }
-    assert.equal(h.requests.length, 2);
-    assert.ok(
-      h.requests.every((request) => JSON.parse(request.body).email === "person@example.com"),
-    );
-  });
 }

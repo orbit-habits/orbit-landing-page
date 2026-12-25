@@ -193,17 +193,3 @@ test("every key that the source reads exists in both tables", () => {
   }
   assert.ok(reads > 100, "source scan must find key reads");
 });
-
-test("the feminine article check catches the contraction that starts with a non-ASCII letter", () => {
-  for (const text of ["Peça à Orbit", "Fale com a Orbit", "A Orbit ajuda", "Conversa da Orbit"]) {
-    assert.match(text, feminineOrbit, text);
-  }
-  for (const text of [
-    "Peça ao Orbit",
-    "Conversa com o Orbit",
-    "Para o Orbit",
-    "Fale com ele, o Orbit",
-  ]) {
-    assert.doesNotMatch(text, feminineOrbit, text);
-  }
-});

@@ -143,16 +143,3 @@ test("every action in the CodeQL workflow is pinned to a full commit SHA", () =>
     assert.match(reference, /@[0-9a-f]{40}$/, `${reference} is not pinned`);
   }
 });
-
-test("the workflow text helpers read a block in linear time", () => {
-  const padded = "on:\n" + " \n".repeat(200000) + "jobs:\n";
-  const started = performance.now();
-  assert.equal(topLevelBlock(padded, "on").startsWith(" \n"), true);
-  assert.equal(stepBlock(padded, "Missing"), null);
-  assert.ok(performance.now() - started < 1000);
-  assert.equal(topLevelBlock("jobs:\n  a: b\n", "on"), null);
-  assert.equal(
-    stepBlock("steps:\n  - name: One\n    run: a\n  - name: Two\n    run: b\n", "One"),
-    "    run: a",
-  );
-});

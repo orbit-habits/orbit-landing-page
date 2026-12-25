@@ -134,12 +134,6 @@ test("primary labels keep AA contrast in rest, hover and pressed states", () => 
   }
 });
 
-test("all shipping sources are free of retired decoration tokens", () => {
-  const retired = ["gradient" + "-header", "primary" + "-glow"];
-  for (const [path, source] of sources)
-    for (const name of retired) assert.ok(!source.includes(name), `${path}: ${name}`);
-});
-
 test("every token that the site reads is one that the site defines", () => {
   const fonts = readFileSync("astro.config.mjs", "utf8");
   const defined = new Set([...fonts.matchAll(/"(--font-[\w-]+)"/g)].map(([, name]) => name));

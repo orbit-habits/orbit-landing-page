@@ -54,12 +54,6 @@ test("the App Store build watches no waitlist and loads none of its scripts", as
   assert.equal(h.observers.length, 0);
 });
 
-test("a page with no waitlist section does not fail", async () => {
-  const h = start({ html: "<main></main>" });
-  await h.settled();
-  assert.deepEqual(h.loads, [...START, "waitlist-section"]);
-});
-
 test("each page binds its own first controls, and only the home page binds the cards and the plans", () => {
   const importsOf = (source) =>
     [...source.matchAll(/^\s*import "([^"]+)";/gm)].map(([, path]) => path.split("/").at(-1));

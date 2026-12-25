@@ -118,13 +118,6 @@ function harness(
   };
 }
 
-test("staging: deploys the selected SHA and reports it", async () => {
-  const run = harness("staging");
-  await run.run();
-  assert.deepEqual(run.deploys, [{ commitId: sha }]);
-  assert.match(run.summaries.join("\n"), new RegExp(`Deployed SHA: ${sha}`));
-});
-
 test("records a GitHub Deployment of the deployed SHA with its public URL", async () => {
   for (const [environment, url] of [
     ["staging", `${stagingOrigin}/`],

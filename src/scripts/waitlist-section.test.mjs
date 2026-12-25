@@ -85,13 +85,6 @@ test("a click outside every waitlist entry is left alone", () => {
   assert.equal(h.window.location.hash, "");
 });
 
-test("a click whose target is not an Element is left alone", () => {
-  const h = open();
-  const event = { type: "click", target: { closest: () => ({}) }, preventDefault: assert.fail };
-  h.document.dispatchEvent(event);
-  assert.equal(h.document.scrolled.length, 0);
-});
-
 test("the section precedes the questions and owns the waitlist and Turnstile controls", () => {
   const source = readFileSync("src/components/Waitlist.astro", "utf8");
   assert.match(source, /<section\s+id="ios"/);

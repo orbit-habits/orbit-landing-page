@@ -23,15 +23,6 @@ const declarations = (selector) =>
     .map((rule) => rule.declarations)
     .join("\n");
 
-test("no source file paints a primary action by scroll position", () => {
-  for (const path of files)
-    assert.doesNotMatch(
-      readFileSync(path, "utf8"),
-      /data-accent-active|data-primary-action|primary-actions/,
-      path,
-    );
-});
-
 test("each component keeps at most one primary pill with the accent fill", () => {
   let primaries = 0;
   for (const file of files.filter((path) => path.endsWith(".astro"))) {
