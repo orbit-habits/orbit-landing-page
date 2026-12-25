@@ -147,8 +147,8 @@ function loadTurnstile(allowRetry: boolean): Promise<Turnstile> {
     script.async = true;
     const cleanup = () => {
       clearTimeout(timeout);
-      script.removeEventListener("load", onScriptLoad);
-      script.removeEventListener("error", onError);
+      script.removeEventListener("load", onLoad);
+      script.removeEventListener("error", fail);
     };
     const fail = () => {
       cleanup();
@@ -162,12 +162,10 @@ function loadTurnstile(allowRetry: boolean): Promise<Turnstile> {
       cleanup();
       resolve(window.turnstile);
     };
-    const onScriptLoad = () => onLoad();
-    const onError = () => fail();
     const timeout = setTimeout(fail, SCRIPT_LOAD_TIMEOUT_MS);
     window.onWaitlistTurnstileLoad = onLoad;
-    script.addEventListener("load", onScriptLoad);
-    script.addEventListener("error", onError);
+    script.addEventListener("load", onLoad);
+    script.addEventListener("error", fail);
     document.head.append(script);
   });
   turnstileLoadPromise = loadPromise;

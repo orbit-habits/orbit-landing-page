@@ -81,7 +81,7 @@ talk.addEventListener("motion", () => {
   for (const stage of stages.values()) if (!stage.entered) stage.stale = true;
   settle();
 });
-talk.addEventListener("language", refresh);
+addEventListener("orbit:language-changed", refresh);
 document.addEventListener("visibilitychange", settle);
 addEventListener("resize", refresh);
 new ResizeObserver(refresh).observe(document.body);
