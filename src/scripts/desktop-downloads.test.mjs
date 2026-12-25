@@ -55,7 +55,6 @@ function landingPage() {
         {
           desktopDownload: id,
           desktopSystem: system,
-          desktopArchitecture: architecture,
           analyticsEvent: "desktop_download_clicked",
           analyticsSurface: `footer_${system}_${architecture}`,
         },

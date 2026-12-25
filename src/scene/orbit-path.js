@@ -1,5 +1,5 @@
 // The path of the habits round Orbit.
-export const SLOTS = [
+const SLOTS = [
   { prop: "shoe", slot: 0 },
   { prop: "clock", slot: 1 },
   { prop: "bottle", slot: 2 },
