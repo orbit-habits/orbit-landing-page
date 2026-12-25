@@ -16,7 +16,6 @@ const FADE = 240;
 const FIELD = 16;
 const HALF_FIELD = Math.tan((FIELD * Math.PI) / 360);
 
-// ---------------------------------------------------------------- when the scenes move
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 /** True when the person asks for less motion. Then each scene is one still picture. */
 export let calm = reduced.matches;
@@ -86,7 +85,6 @@ document.addEventListener("visibilitychange", settle);
 addEventListener("resize", refresh);
 new ResizeObserver(refresh).observe(document.body);
 
-// ---------------------------------------------------------------- the number of pixels
 const PICTURES = 40;
 const SLOW = 20;
 const STEP = 0.8;
@@ -128,7 +126,6 @@ function judge(now) {
   restUntil = now + REST;
 }
 
-// ---------------------------------------------------------------- the elements of the page
 const pointer = { x: 0, y: 0, at: -Infinity };
 addEventListener(
   "pointermove",
@@ -165,7 +162,6 @@ export const write = (element, text) => {
   if (element && element.textContent !== text) element.textContent = text;
 };
 
-// ---------------------------------------------------------------- the stage
 /**
  * On some phones, Firefox for Android copies the picture of another scene, or no picture, when the canvas lives in the graphics
  * memory. A canvas in the main memory gets the right one. https://bugzilla.mozilla.org/show_bug.cgi?id=2103000
