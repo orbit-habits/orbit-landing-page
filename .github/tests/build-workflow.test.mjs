@@ -5,17 +5,31 @@ import test from "node:test";
 import { stepBlock, topLevelBlock } from "./lib/workflow-text.mjs";
 
 const workflow = readFileSync(new URL("../workflows/build.yml", import.meta.url), "utf8");
-const stepIds = new Set([...workflow.matchAll(/^\s+id:\s*(\S+)\s*$/gm)].map((match) => match[1]));
-const conditions = [...workflow.matchAll(/^\s+if:\s*(.+)$/gm)].map((match) => match[1]);
-const references = conditions.flatMap((condition) =>
-  [...condition.matchAll(/steps\.([\w-]+)\./g)].map((match) => ({ condition, id: match[1] })),
+const jobs = new Map(
+  workflow
+    .split(/^jobs:\n/m)[1]
+    .split(/^(?=[^\s#])/m)[0]
+    .split(/^(?= {2}\S)/m)
+    .filter((text) => /^ {2}[^\s#]/.test(text))
+    .map((text) => [text.match(/^ {2}["']?([\w-]+)/)[1], text]),
 );
 
-test("every step condition names a step that exists", () => {
-  assert.ok(references.length > 0);
-  for (const { condition, id } of references) {
-    assert.ok(stepIds.has(id), `${condition} reads the missing step "${id}"`);
+test("every step condition names an earlier step of its job", () => {
+  let references = 0;
+  for (const [job, text] of jobs) {
+    const ids = new Set();
+    for (const [, key, value] of text.matchAll(/^\s+(?:- )?(id|if):\s*(.+?)\s*$/gm)) {
+      if (key === "id") ids.add(value);
+      for (const [, id] of value.matchAll(/steps\.([\w-]+)\./g)) {
+        references += 1;
+        assert.ok(
+          ids.has(id),
+          `${value} in ${job} reads the step "${id}", and no step before it has that id`,
+        );
+      }
+    }
   }
+  assert.ok(references > 0);
 });
 
 test("the package scripts run each test file and name no other path", () => {
@@ -40,10 +54,51 @@ test("the Build step runs when the install passes", () => {
   assert.equal(build[1], "${{ !cancelled() && steps.install.outcome == 'success' }}");
 });
 
+test("the required check Build passes only when every other job passes", () => {
+  const others = [...jobs.keys()].filter((job) => job !== "build");
+  assert.ok(others.length > 0);
+  const results = others.map((job) => `\${{ needs.${job}.result }}`).join(" ");
+  const success = others.map(() => "success").join(" ");
+  assert.equal(
+    jobs.get("build").trimEnd(),
+    `  build:
+    name: Build
+    if: always()
+    needs: [${others.join(", ")}]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - run: test "${results}" = "${success}"`,
+  );
+});
+
+test("the two Lighthouse machines together measure each page one time", () => {
+  const selections = [...jobs.get("site").matchAll(/^ {10}- \{ pages: (.+) \}$/gm)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual(selections, [
+    `home, select: '.ci.collect.url = ["http://localhost/index.html"]'`,
+    `others, select: '.ci.collect.autodiscoverUrlBlocklist += ["/index.html"]'`,
+  ]);
+  assert.equal(
+    stepBlock(workflow, "Select the pages of this machine").trimEnd(),
+    `        env:
+          SELECT: \${{ matrix.select }}
+        run: jq "$SELECT" lighthouserc.json > lighthouserc.machine.json`,
+  );
+  const lighthouse = stepBlock(workflow, "Lighthouse");
+  assert.match(
+    lighthouse,
+    /if: \$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\}\n/,
+  );
+  assert.match(lighthouse, /configPath: \.\/lighthouserc\.machine\.json\n/);
+});
+
 test("the workflow builds once with the App Store listing set", () => {
   const step = stepBlock(workflow, "Build with the App Store listing");
   assert.ok(step, "the App Store build step exists");
-  assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.build\.outcome == 'success' \}\}/);
+  assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/);
   assert.match(step, /run: npm run build\n/);
   assert.match(
     step,
