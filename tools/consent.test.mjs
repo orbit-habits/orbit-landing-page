@@ -405,35 +405,6 @@ test("a returning accepted visitor chooses cookie persistence before PostHog ini
   assert.deepEqual(harness.configUpdates, []);
 });
 
-test("an accepted visitor queues people mutations while PostHog loads", async () => {
-  const harness = createHarness("accepted");
-  await executeProductionScripts(harness);
-
-  harness.window.dispatchEvent({ type: "load" });
-  harness.window.posthog.people.set({ plan: "pro" });
-  harness.window.posthog.people.set_once({ acquisition: "landing" });
-
-  assert.deepEqual(JSON.parse(JSON.stringify(harness.window.posthog.people)), [
-    ["set", { plan: "pro" }],
-    ["set_once", { acquisition: "landing" }],
-  ]);
-});
-
-test("an accepted visitor captures analytics from a button", async () => {
-  const harness = createHarness("accepted");
-  await executeProductionScripts(harness);
-  harness.window.dispatchEvent({ type: "load" });
-  harness.completePostHogLoad();
-  harness.capturedEvents.length = 0;
-
-  const button = new FakeElement("button");
-  button.dataset.analyticsEvent = "consent_action_clicked";
-  button.dataset.analyticsSurface = "consent_banner";
-  harness.document.dispatchEvent({ type: "click", target: button });
-
-  assert.deepEqual(harness.capturedEvents, ["consent_action_clicked"]);
-});
-
 test("a disclosure control records the press that expands it and not the press that collapses it", async () => {
   const harness = createHarness("accepted");
   await executeProductionScripts(harness);

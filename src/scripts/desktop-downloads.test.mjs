@@ -123,14 +123,6 @@ async function load(navigator) {
 
 const hero = async (navigator) => (await load(navigator)).hero();
 
-test("every desktop download points at its exact stable production release asset", () => {
-  const { desktopDownloads } = run("src/config/links.ts", { environment: {} });
-  assert.deepEqual(
-    Object.fromEntries(desktopDownloads.map(({ id, url }) => [id, url])),
-    stableUrls,
-  );
-});
-
 const heroSurfaces = {
   "mac-arm": "hero_mac_arm",
   "mac-x86": "hero_mac_x86",

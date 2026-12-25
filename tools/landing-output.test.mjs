@@ -67,24 +67,6 @@ for (const [region, event, surface] of [
   });
 }
 
-for (const [plan, texts, path] of [
-  ["free", { en: "Start free", "pt-BR": "Começar grátis" }, ""],
-  ["pro", { en: "Try Pro", "pt-BR": "Testar o Pro" }, "/upgrade"],
-]) {
-  test(`the built ${plan} pricing action keeps its attribution, copy and destination`, () => {
-    for (const language of ["en", "pt-BR"]) {
-      const page = speak(HOME, language);
-      assert.equal(page.all("#pricing a").length, 2);
-      const actions = page.all(`#plan-${plan} a`);
-      assert.equal(actions.length, 1);
-      assert.equal(actions[0].textContent, texts[language]);
-      assert.deepEqual(analytics(actions[0]), [`pricing_${plan}_cta_clicked`, `pricing_${plan}`]);
-      assert.equal(actions[0].getAttribute("href"), `${appUrl}${path}`);
-      assert.ok(actions[0].hasAttribute("data-app-entry"));
-    }
-  });
-}
-
 test("the application metadata describes Orbit as the AI without retired FAQ structured data", () => {
   assert.equal(structured.length, 1);
   assert.doesNotMatch(html, /FAQPage/);

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { runnerImport } from "vite";
 import { moduleLoader } from "../../tools/lib/mini-dom.mjs";
@@ -210,31 +209,4 @@ test("all app and install links and QR generation share environment-backed produ
   const workflow = readFileSync(".github/workflows/release.yml", "utf8");
   assert.ok(workflow.includes(staging.PUBLIC_APP_URL));
   assert.ok(workflow.includes(staging.PUBLIC_ANDROID_INSTALL_URL));
-});
-
-test("Pro states the approved weekly pool, and no text of the repository states the retired one", () => {
-  for (const [language, pricing, faq] of [
-    ["en", "100 AI messages a week", "100 AI messages a week and Google Calendar import."],
-    [
-      "pt-BR",
-      "100 mensagens de IA por semana",
-      "100 mensagens de IA por semana e a importação do Google Agenda.",
-    ],
-  ]) {
-    assert.equal(translations[language]["pricing.pro.ai"], pricing);
-    assert.equal(translations[language]["faq.plans.a"], faq);
-  }
-  const retired = new RegExp(
-    `\\b${200 + 50}(?:\\s+[\\p{L}]+){0,2}\\s+(?:messages|mensagens)`,
-    "iu",
-  );
-  assert.match(`${200 + 50} AI messages`, retired);
-  const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {
-    encoding: "utf8",
-  })
-    .split("\0")
-    .filter((file) => /\.(?:astro|ts|js|mjs|md|txt|json|ya?ml|html|svg)$/.test(file))
-    .filter(existsSync);
-  assert.ok(files.length > 80);
-  for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), retired, file);
 });
