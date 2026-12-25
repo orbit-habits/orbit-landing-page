@@ -1,6 +1,6 @@
 // The week: one look, and each day answers with its habit.
 import { show } from "../../scripts/cards";
-import { blinks, bounce, clamp, ease, hop, land, mix, ring, span } from "../motion.js";
+import { blinks, bounce, clamp, ease, hop, land, mix, ring, span, thud } from "../motion.js";
 import { FACING, NAMES } from "../orbit-path.js";
 import { calm, css, find } from "../stage.js";
 
@@ -46,9 +46,7 @@ export const week = {
         css(
           cell,
           "--pop",
-          since > 0 && since < 1.2 && i !== 3
-            ? (1 + 0.32 * Math.exp(-5 * since) * Math.cos(15 * since)).toFixed(3)
-            : "1",
+          since < 1.2 && i !== 3 ? (1 + 0.32 * thud(since, 5, 15)).toFixed(3) : "1",
         );
       }
       const now = LOOKS.findLastIndex((k) => s >= k - 0.1);

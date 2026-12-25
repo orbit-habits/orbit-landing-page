@@ -1,6 +1,19 @@
 // The three facts.
 import { SphereGeometry } from "three";
-import { blinks, clamp, ease, hop, idle, land, mix, ring, span, spring, tour } from "../motion.js";
+import {
+  blinks,
+  clamp,
+  ease,
+  hop,
+  idle,
+  land,
+  mix,
+  ring,
+  span,
+  spring,
+  thud,
+  tour,
+} from "../motion.js";
 import { flat, INKS } from "../paint.js";
 import { at, group, plate, slate, solid, tick } from "../solids.js";
 
@@ -125,11 +138,7 @@ export const where = {
         ],
         { air: 0.52 },
       );
-      const dip = (when) =>
-        0.07 *
-        Math.exp(-6 * Math.max(0, s - when)) *
-        Math.cos(18 * (s - when)) *
-        (s >= when ? 1 : 0);
+      const dip = (when) => 0.07 * thud(s - when, 6, 18);
       stage.put(big, {
         at: [-0.85, -1.62 - dip(4.8), 0],
         scale: 1.05,

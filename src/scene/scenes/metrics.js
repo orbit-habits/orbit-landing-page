@@ -1,6 +1,6 @@
 // The progress: the bars are stairs, and one of them is missing.
 import { show } from "../../scripts/cards";
-import { blinks, clamp, ease, hop, land, span, tour } from "../motion.js";
+import { blinks, clamp, ease, hop, land, span, thud, tour } from "../motion.js";
 import { calm, css, find } from "../stage.js";
 
 export const metrics = {
@@ -34,15 +34,11 @@ export const metrics = {
       for (let i = 0; i < 7; i += 1) {
         const since = s - times[i];
         const rise = t < LENGTH && !calm ? ease.over(span(t, times[i] - 0.62, times[i] - 0.18)) : 1;
+        const shake = since < 1.4 && i !== 3 ? 1 - 0.09 * thud(since) : 1;
         css(
           find(`.f-metrics [data-bar="${i}"] i`),
           "--rise",
-          (
-            Math.max(0.001, rise) *
-            (since >= 0 && since < 1.4 && i !== 3
-              ? 1 - 0.09 * Math.exp(-6 * since) * Math.cos(20 * since)
-              : 1)
-          ).toFixed(3),
+          (Math.max(0.001, rise) * shake).toFixed(3),
         );
       }
       // The place of a bar that still grows is its full height, so the stop does not move under Orbit.

@@ -1,6 +1,6 @@
 // The iPhone: Orbit comes through the glass.
 import { talk } from "../../scripts/page-signals";
-import { clamp, ease, hop, idle, land, mix, span, spring, toward } from "../motion.js";
+import { clamp, ease, hop, idle, land, mix, span, spring, thud, toward } from "../motion.js";
 import { envelope, slate } from "../solids.js";
 import { find } from "../stage.js";
 
@@ -26,7 +26,7 @@ export const ios = {
       const come = 1 - ease.outHard(span(t, 0, 1.0));
       const hit = land(t, 0.75, 0.1);
       const d = t - sent;
-      const catchIt = d > 0.95 && d < 2 ? Math.exp(-6 * (d - 0.95)) * Math.cos(20 * (d - 0.95)) : 0;
+      const catchIt = d < 2 ? thud(d - 0.95) : 0;
       stage.put(thing, {
         at: [0, 0.1 - come * 1.6 + 0.08 * Math.sin(t * 1.5) - catchIt * 0.18, -1],
         scale: 1 - come * 0.75,

@@ -25,6 +25,9 @@ export function spring(t, { hertz = 2.4, damping = 0.45 } = {}) {
 /** A wobble that starts at `t = 0` with an amplitude of 1 and dies. */
 export const ring = (t, hertz = 5, decay = 6) =>
   t <= 0 ? 0 : Math.exp(-decay * t) * Math.sin(2 * Math.PI * hertz * t);
+/** The shake of a thing after a hit at `t = 0`: 1 at the hit, then it dies. It is 0 before the hit. */
+export const thud = (t, decay = 6, speed = 20) =>
+  t >= 0 ? Math.exp(-decay * t) * Math.cos(speed * t) : 0;
 
 const lid = (t, start, length = 0.16) => {
   const s = (t - start) / length;
@@ -70,7 +73,7 @@ export function tour(s, stops, { air = 0.46, high = 1.1 } = {}) {
     tilt = -0.16 * Math.sin(Math.PI * k) * Math.sign(to.at[0] - from.at[0]);
   } else if (i) {
     const d = s - to.t;
-    squash = 1 - 0.26 * Math.exp(-7 * d) * Math.cos(19 * d);
+    squash = 1 - 0.26 * thud(d, 7, 19);
     tilt = 0.14 * ring(d, 2.6, 4.5);
   }
   let glance = [0, -0.05];

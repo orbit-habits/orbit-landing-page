@@ -11,6 +11,7 @@ import {
   ring,
   span,
   spring,
+  thud,
   toward,
 } from "../motion.js";
 import { INKS } from "../paint.js";
@@ -143,13 +144,7 @@ export const breakdown = {
         const since = s - lands;
         const there = calm || t < 0.1 ? 1 : s >= lands && s < LENGTH - 1.05 ? 1 : 0.22;
         css(row, "--on", there.toFixed(2));
-        css(
-          row,
-          "--pop",
-          since > 0 && since < 1.3
-            ? (1 + 0.09 * Math.exp(-6 * since) * Math.cos(18 * since)).toFixed(3)
-            : "1",
-        );
+        css(row, "--pop", since < 1.3 ? (1 + 0.09 * thud(since, 6, 18)).toFixed(3) : "1");
       });
       // Orbit goes back, turns its ring as a saw, and goes through.
       const left = [c[0] - big * 1.5, c[1] + big * 1.02, 1.8];

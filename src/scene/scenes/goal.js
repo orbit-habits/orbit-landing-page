@@ -81,15 +81,12 @@ export const goal = {
         }
         return { d: mix(d, 9, home), up: up + Math.sin(Math.PI * home) * 2.2 };
       };
+      const along = (d) => x0 + (d / 30) * long - (d > 24 ? ((d - 24) / 6) * stop : 0);
       const me = walk(0);
       const flat = beats.reduce((sum, b) => sum + land(s, b + 0.04), 0);
       const glad = ease.inOut(span(s, 5.1, 5.25)) * (1 - ease.inOut(span(s, 8.5, 8.65)));
       const j = hop(s, 5.35, 0.42) + hop(s, 5.9, 0.42) + hop(s, 6.45, 0.42);
-      const pos = [
-        x0 + (me.d / 30) * long - (me.d > 24 ? ((me.d - 24) / 6) * stop : 0),
-        y + me.up * 0.6 + j * 0.8,
-        0.4,
-      ];
+      const pos = [along(me.d), y + me.up * 0.6 + j * 0.8, 0.4];
       stage.move(orbit, {
         at: pos,
         seat: true,
@@ -110,12 +107,7 @@ export const goal = {
       cars.forEach((g, i) => {
         const w = walk(0.09 * (i + 1));
         const joy = hop(s, 5.45 + i * 0.09, 0.42) + hop(s, 6.05 + i * 0.09, 0.42);
-        const x =
-          x0 +
-          (w.d / 30) * long -
-          (w.d > 24 ? ((w.d - 24) / 6) * stop : 0) -
-          size * 1.25 -
-          step * (i + 0.42);
+        const x = along(w.d) - size * 1.25 - step * (i + 0.42);
         const at = [x, y + step * 0.42 + w.up * 0.5 + joy * 0.7, 0.2];
         stage.put(g, {
           at,

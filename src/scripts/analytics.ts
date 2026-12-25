@@ -1,4 +1,5 @@
 import type { PostHog, PostHogConfig } from "@posthog/types";
+import { scheduleAfterPageSettles } from "./page-settles";
 
 type MethodQueue = unknown[] & Record<string, unknown>;
 type AnalyticsQueue = MethodQueue & {
@@ -86,19 +87,8 @@ if (analyticsKey) {
     consentGranted = false;
     if (window.posthog) revokeAnalytics(window.posthog);
   });
-  window.addEventListener(
-    "load",
-    () => {
-      const markPageSettled = () => {
-        pageSettled = true;
-        startAnalytics();
-      };
-      if (typeof window.requestIdleCallback === "function") {
-        window.requestIdleCallback(markPageSettled, { timeout: 2000 });
-      } else {
-        window.setTimeout(markPageSettled, 0);
-      }
-    },
-    { once: true },
-  );
+  scheduleAfterPageSettles(() => {
+    pageSettled = true;
+    startAnalytics();
+  });
 }
