@@ -82,14 +82,12 @@ export const ok = {
       const k = spring(yes, { hertz: 3, damping: 0.42 }) * (1 - ease.in(span(s, 4.3, 4.6)));
       stage.put(stamp, {
         at: [x + 0.55, 0.52 + lift, 0.9],
-        scale: Math.max(
-          0,
+        scale:
           yes > 0
             ? mix(1.9, 1.15, clamp(k)) *
-                (k > 0 ? Math.min(1, yes * 14) : 0) *
-                (1 - ease.in(span(s, 4.3, 4.6)))
+              (k > 0 ? Math.min(1, yes * 14) : 0) *
+              (1 - ease.in(span(s, 4.3, 4.6)))
             : 0,
-        ),
         yaw: -0.2,
         roll: -0.12,
       });

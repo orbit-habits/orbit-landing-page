@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync, existsSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,33 +61,26 @@ const USAGE = `usage: check-dashes.mjs --files <path>...
 
 exit codes: 0 clean, 1 a banned dash, 2 usage error`;
 
-const isMain =
-  process.argv[1] &&
-  existsSync(process.argv[1]) &&
-  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
-
-if (isMain) {
-  if (process.argv.includes("--help") || process.argv.includes("-h")) {
-    console.log(USAGE);
-    process.exit(0);
-  }
-
-  if (process.argv[2] === "--files") {
-    const files = process.argv.slice(3);
-    if (files.length === 0) {
-      console.error(USAGE);
-      process.exit(2);
-    }
-    const perFile = checkFiles(files);
-    if (perFile.size) {
-      console.error("Banned dash written into files:");
-      printFindings(perFile);
-      console.error(HOW_TO_FIX);
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-
-  console.error(USAGE);
-  process.exit(2);
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  console.log(USAGE);
+  process.exit(0);
 }
+
+if (process.argv[2] === "--files") {
+  const files = process.argv.slice(3);
+  if (files.length === 0) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  const perFile = checkFiles(files);
+  if (perFile.size) {
+    console.error("Banned dash written into files:");
+    printFindings(perFile);
+    console.error(HOW_TO_FIX);
+    process.exit(1);
+  }
+  process.exit(0);
+}
+
+console.error(USAGE);
+process.exit(2);
