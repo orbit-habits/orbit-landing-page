@@ -1,0 +1,12 @@
+// Knip finds the files, exports and packages that nothing reads: https://knip.dev
+// orbit-ui-mobile/tools/hygiene.mjs runs it on each pull request and in the daily sweep of the factory.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  // A person runs node tools/render-stills.mjs after a change of a scene (AGENTS.md), and it imports tools/lib/chrome.mjs.
+  "entry": ["tools/*.mjs"],
+  "ignoreDependencies": [
+    // orbit-ui-mobile/tools/hygiene.mjs starts its binary.
+    "jscpd",
+  ],
+}
