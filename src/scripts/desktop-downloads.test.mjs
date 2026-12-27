@@ -6,7 +6,7 @@ import ts from "typescript";
 import { stylesheetRules } from "../../tools/lib/stylesheet-rules.mjs";
 
 const release =
-  "https://github.com/thomasluizon/orbit-ui-mobile/releases/download/desktop-production";
+  "https://github.com/orbit-habits/orbit-ui-mobile/releases/download/desktop-production";
 const stableUrls = {
   "mac-arm": `${release}/orbit-aarch64-apple-darwin.dmg`,
   "mac-x86": `${release}/orbit-x86_64-apple-darwin.dmg`,

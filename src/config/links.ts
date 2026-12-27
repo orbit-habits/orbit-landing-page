@@ -39,7 +39,7 @@ export function androidEntryTarget(webUrl: string, installUrl: string) {
 }
 
 const desktopReleaseUrl =
-  "https://github.com/thomasluizon/orbit-ui-mobile/releases/download/desktop-production";
+  "https://github.com/orbit-habits/orbit-ui-mobile/releases/download/desktop-production";
 
 /** Stable production desktop installers that the orbit-ui-mobile desktop release moves forward. */
 export const desktopDownloads = [
