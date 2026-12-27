@@ -70,7 +70,7 @@ The job runs `.github/scripts/release-landing.mjs` from the dispatch commit on `
 
 Before a production deploy, the script requires staging to serve the selected build marker with HTTP 200. The `force_unstaged` input bypasses this check and the job summary records it. The script then records a GitHub Deployment with the public URL.
 
-The Render static site definition in [`orbit-api/infra`](https://github.com/thomasluizon/orbit-api/tree/main/infra) owns the delivery rules. Edit Terraform there for changes to:
+The Render static site definition in [`orbit-api/infra`](https://github.com/orbit-habits/orbit-api/tree/main/infra) owns the delivery rules. Edit Terraform there for changes to:
 
 - The canonical `Link` header on `/`: `<https://useorbit.org/>; rel="canonical"`.
 - Security headers on all paths: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`.
@@ -87,8 +87,8 @@ A link opts in to app entry with the `data-app-entry` attribute. Every opted-in 
 
 | Repo                                                               | Description                                                                                              |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| [orbit-ui-mobile](https://github.com/thomasluizon/orbit-ui-mobile) | Turborepo: Next.js web app, Expo mobile app and Tauri desktop shell (owns `DESIGN.md`, the design canon) |
-| [orbit-api](https://github.com/thomasluizon/orbit-api)             | .NET REST API backend                                                                                    |
+| [orbit-ui-mobile](https://github.com/orbit-habits/orbit-ui-mobile) | Turborepo: Next.js web app, Expo mobile app and Tauri desktop shell (owns `DESIGN.md`, the design canon) |
+| [orbit-api](https://github.com/orbit-habits/orbit-api)             | .NET REST API backend                                                                                    |
 
 ## License
 

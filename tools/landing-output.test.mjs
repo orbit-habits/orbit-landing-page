@@ -633,7 +633,7 @@ test("the structured data names each platform that the page offers", () => {
     assert.match(
       url,
       new RegExp(
-        "^https://github\\.com/thomasluizon/orbit-ui-mobile/releases/download/desktop-production/orbit-.+\\" +
+        "^https://github\\.com/orbit-habits/orbit-ui-mobile/releases/download/desktop-production/orbit-.+\\" +
           extension +
           "$",
       ),
