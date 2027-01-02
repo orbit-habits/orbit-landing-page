@@ -3,7 +3,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  // A person runs node tools/render-stills.mjs after a change of a scene (AGENTS.md), and it imports tools/lib/chrome.mjs.
+  // A person runs node tools/render-stills.mjs after a change of a scene (README.md), and it imports tools/lib/chrome.mjs.
   "entry": ["tools/*.mjs"],
   "ignoreDependencies": [
     // orbit-ui-mobile/tools/hygiene.mjs starts its binary.
