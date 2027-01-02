@@ -4,7 +4,7 @@ The landing page for **Orbit**, an AI that tracks habits. Orbit is the app, its 
 
 **Live:** [useorbit.org](https://useorbit.org) | **App:** [app.useorbit.org](https://app.useorbit.org) | **API:** [api.useorbit.org](https://api.useorbit.org)
 
-See `AGENTS.md` for the design rules and the code rules.
+The design rules are the part `### The landing page` of `orbit-ui-mobile/DESIGN.md`.
 
 ## Run the site
 
@@ -17,6 +17,16 @@ npm run dev
 ```
 
 The site runs at `http://localhost:4321`. `npm test` runs the source and unit suites. `npm run build` also runs the suites that read the built page in `dist/`.
+
+## The 3D scenes
+
+- `src/scene/` holds all the 3D code, and only a dynamic import loads it. The words, buttons and forms never wait for it.
+- One WebGL renderer draws every scene and copies each picture to the 2D canvas of its scene. A second renderer uses up the WebGL contexts of a phone.
+- A scene is a function of time. It repeats alone and stops when it is out of view. The pause button of the page stops all motion, so new motion obeys it too.
+- Each scene has a still picture of its first live frame in `src/assets/scenes/`, for a phone width and a computer width. The live scene fades in over it. A visit without WebGL, without JavaScript or with reduced motion keeps the picture.
+- After a change of a scene, of its canvas size or of a card that it follows, run `node tools/render-stills.mjs` and commit the pictures.
+- A program wrote the files of `src/scene/things/`. Do not edit them by hand.
+- A canvas with no information of its own has `aria-hidden="true"`. The canvas of the hero has a label in both languages.
 
 ## Brand files
 
